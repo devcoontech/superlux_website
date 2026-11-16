@@ -1,44 +1,45 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, ArrowRight, ArrowUpDown, Briefcase, Check, CheckCircle, ChevronDown, ChevronLeft, Clock, Gem, Info, Luggage, MapPin, Minus, Pencil, Phone, Plane, Plus, Presentation, Route, Champagne, Users, type IconType } from "@/components/icons";
+import { AlertCircle, ArrowRight, ArrowUpDown, Briefcase, Check, CheckCircle, ChevronDown, ChevronLeft, Clock, Gem, Info, Lock, Luggage, MapPin, Minus, Pencil, Phone, Plane, Plus, Presentation, Route, Champagne, Users, type IconType } from "@/components/icons";
 import { useBooking, type BookingState } from "@/store/booking";
-import { FLEET, VEHICLE_TYPES, getVehicle, type Vehicle } from "@/data/fleet";
+import { VEHICLE_TYPES, type Vehicle } from "@/data/fleet";
 import { SERVICES } from "@/data/services";
-import { AIRPORTS } from "@/data/airports";
 import { BRAND } from "@/data/brand";
-import { PRICING } from "@/data/pricing";
-import { pricingService } from "@/services/pricingService";
-import { availabilityService } from "@/services/availabilityService";
-import { paymentService } from "@/services/paymentService";
-import { bookingService } from "@/services/bookingService";
+import { bookingService, isHourly, isReturn, type Quote } from "@/services/bookingService";
+import { enquiryService } from "@/services/enquiryService";
 import { analyticsService } from "@/services/analyticsService";
-import { EMAIL_REQUIRED, type BookingDraft } from "@/schemas/booking";
+import { EMAIL_REQUIRED } from "@/schemas/booking";
 import { gbp, AVAIL_META } from "@/lib/format";
-import { slotService } from "@/services/slotService";
+import { ApiError } from "@/lib/api";
 import { BookingCalendar } from "./BookingCalendar";
-import { Autocomplete, DatePicker, TimePicker } from "./Pickers";
+import { DatePicker, TimePicker } from "./Pickers";
+import { AddressField } from "./AddressField";
 import { VehicleMedia } from "./VehicleArt";
+import { useCatalogue } from "./FleetProvider";
+import { PaymentOptions } from "./PaymentOptions";
+import { offeredFor } from "@/services/paymentService";
+import type { PublicConfig } from "@/lib/catalogue";
 
 const STEPS = ["Vehicle", "Journey", "Extras", "Your Details", "Review"];
 const LAST = STEPS.length;
-const AIRPORT_OPTIONS = AIRPORTS.map((a) => `${a.name} Airport (${a.code})`);
-const SERVICE_ICONS: Record<string, IconType> = { "airport-transfers": Plane, "point-to-point": Route, "hourly-hire": Clock, corporate: Briefcase, events: Champagne, weddings: Gem, roadshows: Presentation };
+const SERVICE_ICONS: Record<string, IconType> = { Plane, Route, Clock, Briefcase, Champagne, Gem, Presentation, "airport-transfers": Plane, "point-to-point": Route, "hourly-hire": Clock, corporate: Briefcase, events: Champagne, weddings: Gem, roadshows: Presentation };
 
 const input = "w-full bg-bg-3 border border-white/15 rounded-lg px-4 h-12 text-[15px] text-white placeholder:text-muted-2 focus:border-gold focus:outline-none";
 const textarea = "w-full bg-bg-3 border border-white/15 rounded-lg px-4 py-3 text-[15px] text-white placeholder:text-muted-2 focus:border-gold focus:outline-none";
 const selected = (on: boolean) => (on ? "border-gold bg-gold/[0.07]" : "border-white/15 bg-bg-3 hover:border-white/40");
 
 type Errors = Record<string, string>;
-const isHourly = (b: BookingState) => b.service === "hourly-hire";
-const isReturn = (b: BookingState) => b.journeyType === "return" && !isHourly(b);
+const pence = (p: number) => gbp(p / 100);
 
 function journeyErrors(b: BookingState): Errors {
   const e: Errors = {};
   if (!b.service) e.service = "Please choose a service.";
   if (!b.pickup.trim()) e.pickup = "Please enter your pick-up location.";
+  else if (!b.pickupPoint && !b.addressSearchDown) e.pickup = "Please choose your pick-up address from the suggestions, so that your chauffeur has the exact location.";
   if (!isHourly(b) && !b.dest.trim()) e.dest = "Please enter your drop-off location.";
+  else if (!isHourly(b) && !b.destPoint && !b.addressSearchDown) e.dest = "Please choose your drop-off address from the suggestions.";
   if (!b.date || !b.time) e.when = "Please choose a date and pick-up time.";
   if (isReturn(b)) {
     if (!b.returnDate || !b.returnTime) e.ret = "Please choose your return date and time.";
@@ -58,30 +59,67 @@ function stepErrors(b: BookingState): Errors {
       if (!b.phone.trim()) e.phone = "Please enter a mobile number.";
       return e;
     }
-    case 5: return b.consent ? {} : { consent: "Please give your consent so that we can process this booking." };
+    case 5: {
+      const e: Errors = {};
+      if (!b.consent) e.consent = "Please give your consent so that we can process this booking.";
+      if (!b.termsAccepted) e.terms = "Please read and accept our Terms & Conditions to continue.";
+      return e;
+    }
     default: return {};
   }
 }
 
-// Route distance needs the maps integration, so point-to-point prices use a typical journey for now.
-function estimate(b: BookingState, v: Vehicle, withExtras = true) {
-  const trips = isReturn(b) ? 2 : 1;
-  return pricingService.estimate({ vehicleId: v.id, hours: isHourly(b) ? Number(b.duration || 2) : 3 * trips, miles: isHourly(b) ? 40 : 85 * trips, extras: withExtras ? b.extras : [] });
-}
-const needsQuote = (b: BookingState) => { const v = getVehicle(b.vehicle); return !v || !!v.poa || v.avail === "quote" || v.avail === "followup" || b.slotState === "manual"; };
-// A time picked for one car may be booked for another, so switching car re-checks it against the new car's diary.
-function vehiclePatch(b: BookingState, vehicle: string): Partial<BookingState> {
-  if (!b.date || !b.time) return { vehicle };
-  const state = slotService.slotState(b.date, b.time, vehicle);
-  return state === "booked" ? { vehicle, time: "", slotState: "" } : { vehicle, slotState: state };
-}
+/** Capacity suits the party (kept separate from availability, which the booking system checks). */
+const suitable = (v: Vehicle, pax: number, bags: number) => v.poa || ((v.pax ?? 99) >= pax && ((v.lgBags ?? 0) + (v.smBags ?? 0) >= bags || v.pax == null));
+/** Sent as a quote request (no payment): a price-on-application vehicle, one staff confirm by hand, or an on-request time. */
+const needsQuote = (b: BookingState, v?: Vehicle) => !v || !!v.poa || v.avail === "quote" || v.avail === "followup" || b.slotState === "manual";
+/** Instantly bookable vehicles are paid for now; anything the team confirms first is paid by link afterwards. */
+const paysNow = (b: BookingState, v: Vehicle | undefined, config: PublicConfig | null) =>
+  !needsQuote(b, v) && v?.avail === "confirmed" && !config?.booking.requireApproval && Object.values(config?.payment.options ?? {}).some(Boolean);
 const niceDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+
+/* ---------- Live price from the booking system ---------- */
+
+type Priced = { quote: Quote | null; error: string | null };
+type QuoteState = Priced & { loading: boolean; refresh: () => Promise<Priced> };
+const QuoteCtx = createContext<QuoteState>({ quote: null, loading: false, error: null, refresh: async () => ({ quote: null, error: null }) });
+const useQuote = () => useContext(QuoteCtx);
+
+/** Re-prices the journey whenever it changes (debounced), once there is enough to price. */
+function useLiveQuote(b: BookingState, v?: Vehicle): QuoteState {
+  const [state, setState] = useState<Omit<QuoteState, "refresh">>({ quote: null, loading: false, error: null });
+  const ready = !!v && !v.poa && Object.keys(journeyErrors(b)).length === 0;
+  const key = ready ? JSON.stringify([b.vehicle, b.service, b.journeyType, b.pickup, b.dest, b.pickupPoint, b.destPoint, b.date, b.time, b.returnDate, b.returnTime, b.duration, b.extras, b.pax, b.lgBags, b.smBags]) : "";
+  const seq = useRef(0);
+  const run = async (): Promise<Priced> => {
+    const n = ++seq.current;
+    setState((s) => ({ ...s, loading: true, error: null }));
+    try {
+      const q = await bookingService.quote(useBooking.getState());
+      if (n === seq.current) setState({ quote: q, loading: false, error: null });
+      return { quote: q, error: null };
+    } catch (e) {
+      const error = e instanceof ApiError ? e.message : "We couldn't price this journey just now.";
+      if (n === seq.current) setState({ quote: null, loading: false, error });
+      return { quote: null, error };
+    }
+  };
+  useEffect(() => {
+    if (!key) { seq.current++; setState({ quote: null, loading: false, error: null }); return; }
+    const t = setTimeout(run, 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return { ...state, refresh: run };
+}
 
 export function BookingWizard() {
   const b = useBooking();
+  const { getVehicle, services } = useCatalogue();
   const params = useSearchParams();
   const [mounted, setMounted] = useState(false);
   const top = useRef<HTMLDivElement>(null);
+  const live = useLiveQuote(b, getVehicle(b.vehicle));
 
   // Runs once. The vehicle comes first because pick-up times depend on it, so a link from a car
   // (fleet card, vehicle page, quick view) pre-selects it and opens straight on the journey step.
@@ -93,8 +131,9 @@ export function BookingWizard() {
       if (s.reference) s.reset();
       const current = useBooking.getState();
       const patch: Partial<BookingState> = {};
-      if (vehicle && getVehicle(vehicle)) Object.assign(patch, vehiclePatch(current, vehicle));
-      if (service) patch.service = SERVICES.some((x) => x.id === service) ? service : "point-to-point";
+      if (vehicle && getVehicle(vehicle)) Object.assign(patch, { vehicle, slotState: "" });
+      const known = services.length ? services.some((x) => x.slug === service) : SERVICES.some((x) => x.id === service);
+      if (service) patch.service = known ? service : "point-to-point";
       const merged = { ...current, ...patch };
       patch.step = !merged.vehicle ? 1 : Object.keys(journeyErrors(merged)).length ? 2 : 3;
       current.set(patch);
@@ -116,14 +155,16 @@ export function BookingWizard() {
   if (!mounted) return <p className="text-muted">Loading booking…</p>;
   if (b.reference) return <Confirmation b={b} />;
   return (
-    <div ref={top} className="scroll-mt-28">
-      <Stepper b={b} />
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_370px] gap-6 lg:gap-8 items-start mt-6 lg:mt-8">
-        <div className="lg:hidden"><details className="group card !rounded-lg"><summary className="flex items-center justify-between gap-3 p-4 cursor-pointer list-none [&::-webkit-details-marker]:hidden"><span className="label-caps !tracking-[0.18em]">Your booking</span><span className="inline-flex items-center gap-2 text-gold font-semibold"><SummaryPrice b={b} /><ChevronDown size={16} className="transition-transform group-open:rotate-180" /></span></summary><div className="px-4 pb-4"><SummaryBody b={b} /></div></details></div>
-        <Panel key={b.step} b={b} />
-        <aside className="hidden lg:block lg:sticky lg:top-[100px]"><div className="card !rounded-lg p-6"><h3 className="h-serif text-2xl mb-4">Your booking</h3><SummaryBody b={b} /></div></aside>
+    <QuoteCtx.Provider value={live}>
+      <div ref={top} className="scroll-mt-28">
+        <Stepper b={b} />
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_370px] gap-6 lg:gap-8 items-start mt-6 lg:mt-8">
+          <div className="lg:hidden"><details className="group card !rounded-lg"><summary className="flex items-center justify-between gap-3 p-4 cursor-pointer list-none [&::-webkit-details-marker]:hidden"><span className="label-caps !tracking-[0.18em]">Your booking</span><span className="inline-flex items-center gap-2 text-gold font-semibold"><SummaryPrice b={b} /><ChevronDown size={16} className="transition-transform group-open:rotate-180" /></span></summary><div className="px-4 pb-4"><SummaryBody b={b} /></div></details></div>
+          <Panel key={b.step} b={b} />
+          <aside className="hidden lg:block lg:sticky lg:top-[100px]"><div className="card !rounded-lg p-6"><h3 className="h-serif text-2xl mb-4">Your booking</h3><SummaryBody b={b} /></div></aside>
+        </div>
       </div>
-    </div>
+    </QuoteCtx.Provider>
   );
 }
 
@@ -156,20 +197,60 @@ function Stepper({ b }: { b: BookingState }) {
 function Panel({ b }: { b: BookingState }) {
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const { getVehicle, services, terms } = useCatalogue();
+  const q = useQuote();
+  const v = getVehicle(b.vehicle);
   const errors = stepErrors(b);
   const shown = tried ? errors : {};
 
   const next = async () => {
     if (Object.keys(errors).length) { setTried(true); return; }
+    setFailure(null);
+    // Leaving the journey step: the booking system checks the times, notice period and route before going on.
+    if (b.step === 2 && v && !v.poa) {
+      setBusy(true);
+      const priced = await q.refresh();
+      setBusy(false);
+      if (!priced.quote) { setFailure(priced.error ?? "We couldn't check this journey just now. Please try again."); return; }
+    }
     if (b.step < LAST) { b.set({ step: b.step + 1 }); return; }
     setBusy(true);
-    const { step: _step, set: _set, reset: _reset, reference: _ref, ...draft } = b;
-    const res = await bookingService.create(draft as unknown as BookingDraft);
-    analyticsService.track("booking_completed");
-    b.set({ reference: res.reference });
+    try {
+      if (!v || v.poa) {
+        // Price on application: the request goes to the team as a quote enquiry, with the whole journey.
+        const service = services.find((s) => s.slug === b.service)?.title ?? SERVICES.find((s) => s.id === b.service)?.name ?? b.service;
+        const r = await enquiryService.submit({
+          kind: "quote", name: b.name, email: b.email, phone: b.phone, service, vehicleLabel: "Other vehicle (price on application)",
+          pickup: b.pickup, dest: isHourly(b) ? undefined : b.dest, date: b.date, time: b.time, pax: b.pax, luggage: b.lgBags + b.smBags,
+          notes: [b.special && `Vehicle and requests: ${b.special}`, isReturn(b) && `Return: ${b.returnDate} at ${b.returnTime}`, isHourly(b) && `${b.duration} hours`,
+            b.stops && `Stops: ${b.stops}`, b.flight && `Flight ${b.flight} ${b.terminal}`, b.company && `Company: ${b.company}`, b.notes].filter(Boolean).join("\n"),
+          consent: true,
+        });
+        analyticsService.track("quote_submitted");
+        b.set({ reference: r.reference, result: null });
+      } else {
+        const key = b.requestKey || (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+        if (!b.requestKey) b.set({ requestKey: key });
+        if (!terms?.version) { setFailure("Our Terms & Conditions are being updated. Please call us to book."); return; }
+        const r = await bookingService.create(useBooking.getState(), key, terms.version);
+        analyticsService.track("booking_completed");
+        b.set({ reference: r.reference, result: r });
+        // Instantly bookable vehicles are secured by paying now: off to Stripe or PayPal.
+        if (r.payment?.checkoutUrl) { window.location.href = r.payment.checkoutUrl; return; }
+      }
+    } catch (e) {
+      setFailure(e instanceof ApiError
+        ? (e.code === "terms_changed" ? "Our Terms & Conditions have just been updated. Please reload this page to read and accept the latest version." : e.message)
+        : "Something went wrong sending your request. Please try again, or call us.");
+    } finally {
+      setBusy(false);
+    }
   };
-  const quote = needsQuote(b);
-  const label = b.step === LAST ? (quote ? "Submit Quote Request" : "Confirm Booking Request") : `Continue to ${STEPS[b.step]}`;
+  const quote = needsQuote(b, v);
+  const { config } = useCatalogue();
+  const payNow = paysNow(b, v, config);
+  const label = b.step === LAST ? (busy ? (payNow ? "Opening secure payment…" : "Sending…") : quote ? "Submit Quote Request" : payNow ? "Continue to Secure Payment" : "Confirm Booking Request") : busy ? "Checking…" : `Continue to ${STEPS[b.step]}`;
 
   return (
     <div className="min-w-0 rounded-lg border border-line bg-bg-2 p-5 sm:p-7 lg:p-9">
@@ -179,6 +260,7 @@ function Panel({ b }: { b: BookingState }) {
       {b.step === 4 && <StepDetails b={b} e={shown} />}
       {b.step === 5 && <StepReview b={b} e={shown} />}
       {tried && Object.keys(errors).length > 0 && <p role="alert" className="flex items-center gap-2 text-[#ff8a85] text-[14px] mt-6"><AlertCircle size={16} className="shrink-0" /> Please check the highlighted details above.</p>}
+      {failure && <p role="alert" className="flex items-start gap-2 text-[#ff8a85] text-[14px] mt-6"><AlertCircle size={16} className="shrink-0 mt-0.5" /> {failure}</p>}
       <div className="flex flex-col-reverse sm:flex-row sm:justify-between gap-3 mt-7 pt-6 border-t border-line">
         {b.step > 1 ? <button type="button" className="btn btn-ghost" onClick={() => b.set({ step: b.step - 1 })}><ChevronLeft size={15} /> Back</button> : <span className="hidden sm:block" />}
         <button type="button" className="btn btn-gold disabled:opacity-60" disabled={busy} onClick={next}>{label} <ArrowRight size={15} /></button>
@@ -200,10 +282,22 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="mb-7 last:mb-0"><h3 className="field-label mb-3">{title}</h3>{children}</section>;
 }
 
+/** The services customers can book, from the booking system (falling back to the site's list if it is unavailable). */
+function useServiceList() {
+  const { services } = useCatalogue();
+  return services.length
+    ? services.map((s) => ({ id: s.slug, name: s.title, icon: s.icon, allowReturn: s.allowReturn }))
+    : SERVICES.map((s) => ({ id: s.id, name: s.name, icon: s.icon, allowReturn: s.id !== "hourly-hire" }));
+}
+
 function StepJourney({ b, e }: { b: BookingState; e: Errors }) {
   const [showStops, setShowStops] = useState(!!b.stops);
   const hourly = isHourly(b); const airport = b.service === "airport-transfers";
+  const { getVehicle, services, airports } = useCatalogue();
+  const list = useServiceList();
   const v = getVehicle(b.vehicle);
+  const minHours = services.find((s) => s.slug === "hourly-hire")?.minHours ?? 2;
+  const returnable = list.find((s) => s.id === b.service)?.allowReturn ?? !hourly;
   return (
     <>
       <Head title="Where are you going?" sub="Tell us about your journey and when you'd like to travel." />
@@ -220,13 +314,13 @@ function StepJourney({ b, e }: { b: BookingState; e: Errors }) {
       )}
       <Section title="Service">
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5">
-          {SERVICES.map((s) => { const Icon = SERVICE_ICONS[s.id] || Route; const on = b.service === s.id;
-            return <button key={s.id} type="button" aria-pressed={on} onClick={() => b.set({ service: s.id })} className={`flex items-center gap-2.5 rounded-lg border px-3 py-3 text-left transition-colors ${selected(on)}`}><Icon size={18} className="text-gold shrink-0" /><span className="text-[13.5px] font-semibold leading-tight text-white">{s.name}</span></button>; })}
+          {list.map((s) => { const Icon = SERVICE_ICONS[s.icon ?? ""] || SERVICE_ICONS[s.id] || Route; const on = b.service === s.id;
+            return <button key={s.id} type="button" aria-pressed={on} onClick={() => b.set({ service: s.id, ...(s.id === "hourly-hire" && b.duration < minHours ? { duration: minHours } : {}) })} className={`flex items-center gap-2.5 rounded-lg border px-3 py-3 text-left transition-colors ${selected(on)}`}><Icon size={18} className="text-gold shrink-0" /><span className="text-[13.5px] font-semibold leading-tight text-white">{s.name}</span></button>; })}
         </div>
         <div className="mt-2"><Err text={e.service} /></div>
       </Section>
 
-      {!hourly && (
+      {!hourly && returnable && (
         <Section title="Trip type">
           <div className="inline-flex rounded-lg border border-white/15 p-1 bg-bg-3">
             {([["one-way", "One way"], ["return", "Return"]] as const).map(([id, name]) => <button key={id} type="button" aria-pressed={b.journeyType === id} onClick={() => b.set({ journeyType: id })} className={`px-5 h-10 rounded-md text-[14px] font-semibold transition-colors ${b.journeyType === id ? "bg-gold text-black" : "text-white hover:text-gold"}`}>{name}</button>)}
@@ -236,13 +330,23 @@ function StepJourney({ b, e }: { b: BookingState; e: Errors }) {
 
       <Section title="Route">
         <div className="space-y-3">
-          <Field label="Pick-up location" req error={e.pickup}><Autocomplete className={input} suggestions={AIRPORT_OPTIONS} autoComplete="street-address" placeholder="Address, postcode or airport" value={b.pickup} onChange={(v) => b.set({ pickup: v })} /></Field>
-          {!hourly && <div className="flex justify-end -my-1"><button type="button" onClick={() => b.set({ pickup: b.dest, dest: b.pickup })} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-white hover:text-gold"><ArrowUpDown size={14} className="text-gold" /> Swap</button></div>}
-          {!hourly && <Field label="Drop-off location" req error={e.dest}><Autocomplete className={input} suggestions={AIRPORT_OPTIONS} placeholder="Address, postcode or airport" value={b.dest} onChange={(v) => b.set({ dest: v })} /></Field>}
+          <Field label="Pick-up address" req error={e.pickup}>
+            <AddressField className={input} airports={airports} placeholder="Start typing an address, hotel or airport" value={b.pickup} point={b.pickupPoint} invalid={!!e.pickup}
+              onChange={(text, point) => b.set({ pickup: text, pickupPoint: point })} onSearchDown={(d) => b.set({ addressSearchDown: d })} />
+            <input className={`${input} mt-2`} placeholder="Building name, flat number or pick-up instructions (optional)" maxLength={300} value={b.pickupDetails} onChange={(x) => b.set({ pickupDetails: x.target.value })} />
+          </Field>
+          {!hourly && <div className="flex justify-end -my-1"><button type="button" onClick={() => b.set({ pickup: b.dest, dest: b.pickup, pickupPoint: b.destPoint, destPoint: b.pickupPoint, pickupDetails: b.destDetails, destDetails: b.pickupDetails })} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-white hover:text-gold"><ArrowUpDown size={14} className="text-gold" /> Swap</button></div>}
+          {!hourly && (
+            <Field label="Drop-off address" req error={e.dest}>
+              <AddressField className={input} airports={airports} placeholder="Start typing an address, hotel or airport" value={b.dest} point={b.destPoint} invalid={!!e.dest}
+                onChange={(text, point) => b.set({ dest: text, destPoint: point })} onSearchDown={(d) => b.set({ addressSearchDown: d })} />
+              <input className={`${input} mt-2`} placeholder="Building name, flat number or drop-off instructions (optional)" maxLength={300} value={b.destDetails} onChange={(x) => b.set({ destDetails: x.target.value })} />
+            </Field>
+          )}
           {showStops
             ? <Field label="Stops on the way"><input className={input} placeholder="List any stops, in order" value={b.stops} onChange={(x) => b.set({ stops: x.target.value })} /></Field>
             : <button type="button" onClick={() => setShowStops(true)} className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-white hover:text-gold"><Plus size={15} className="text-gold" /> Add a stop</button>}
-          {hourly && <div><span className="field-label block mb-2">Hours required</span><Counter label="Hours required" value={b.duration} min={2} max={24} onChange={(n) => b.set({ duration: n })} /></div>}
+          {hourly && <div><span className="field-label block mb-2">Hours required</span><Counter label="Hours required" value={b.duration} min={minHours} max={24} onChange={(n) => b.set({ duration: n })} /></div>}
           {airport && <div className="grid sm:grid-cols-2 gap-3"><Field label="Flight number"><input className={input} placeholder="e.g. BA117" value={b.flight} onChange={(x) => b.set({ flight: x.target.value })} /></Field><Field label="Terminal"><input className={input} placeholder="e.g. Terminal 5" value={b.terminal} onChange={(x) => b.set({ terminal: x.target.value })} /></Field></div>}
         </div>
       </Section>
@@ -252,11 +356,11 @@ function StepJourney({ b, e }: { b: BookingState; e: Errors }) {
         <div className="mt-2"><Err text={e.when} /></div>
       </Section>
 
-      {isReturn(b) && (
+      {isReturn(b) && returnable && (
         <Section title="Your return journey">
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label="Return date" req><DatePicker min={b.date || undefined} className={input} ariaLabel="Return date" value={b.returnDate} onChange={(v) => b.set({ returnDate: v })} /></Field>
-            <Field label="Return time" req><TimePicker className={input} ariaLabel="Return time" value={b.returnTime} onChange={(v) => b.set({ returnTime: v })} /></Field>
+            <Field label="Return time" req><TimePicker step={15} className={input} ariaLabel="Return time" value={b.returnTime} onChange={(v) => b.set({ returnTime: v })} /></Field>
           </div>
           <div className="mt-2"><Err text={e.ret} /></div>
         </Section>
@@ -277,13 +381,14 @@ function Counter({ label, value, min, max, onChange }: { label: string; value: n
 }
 
 function StepVehicle({ b, e }: { b: BookingState; e: Errors }) {
+  const { fleet, getVehicle } = useCatalogue();
   const bags = b.lgBags + b.smBags;
   const [type, setType] = useState("all");
-  const suitable = FLEET.filter((v) => availabilityService.suitable(v, b.pax, bags));
-  const shown = suitable.filter((v) => type === "all" || v.body === type);
-  const hidden = FLEET.length - suitable.length;
+  const suitableList = fleet.filter((v) => suitable(v, b.pax, bags));
+  const shown = suitableList.filter((v) => type === "all" || v.body === type);
+  const hidden = fleet.length - suitableList.length;
   const chosen = getVehicle(b.vehicle);
-  const tooSmall = chosen && !suitable.some((v) => v.id === chosen.id);
+  const tooSmall = chosen && !suitableList.some((v) => v.id === chosen.id);
   const tab = (on: boolean) => `inline-flex items-center h-10 px-4 rounded-full border text-[13.5px] font-semibold whitespace-nowrap transition-colors ${on ? "bg-gold text-black border-gold" : "border-white/20 text-white hover:border-gold hover:text-gold"}`;
   return (
     <>
@@ -301,11 +406,12 @@ function StepVehicle({ b, e }: { b: BookingState; e: Errors }) {
         {VEHICLE_TYPES.map((t) => <button key={t.id} type="button" aria-pressed={type === t.id} onClick={() => setType(t.id)} className={tab(type === t.id)}>{t.name}</button>)}
       </div>
       {tooSmall && <p className="flex items-start gap-2 text-[#ffd27a] text-[14px] mb-5"><Info size={16} className="shrink-0 mt-0.5" /> The {chosen!.name} may be too small for this party. Please choose another vehicle, or continue and our team will advise.</p>}
+      {fleet.length <= 1 && <p className="flex items-start gap-2 text-[#ffd27a] text-[14px] mb-5"><Info size={16} className="shrink-0 mt-0.5" /> We can&apos;t show our fleet right now. Please try again shortly, or <a href={BRAND.phoneHref} className="text-gold">call us</a> to book.</p>}
       <div className="grid sm:grid-cols-2 gap-4" role="group" aria-label="Vehicles">
         {shown.map((v) => {
           const on = b.vehicle === v.id; const am = AVAIL_META[v.avail];
           return (
-            <button key={v.id} type="button" aria-pressed={on} onClick={() => b.set(vehiclePatch(b, v.id))} className={`group relative flex flex-col rounded-lg border overflow-hidden text-left transition-colors ${selected(on)}`}>
+            <button key={v.id} type="button" aria-pressed={on} onClick={() => b.set({ vehicle: v.id, slotState: "" })} className={`group relative flex flex-col rounded-lg border overflow-hidden text-left transition-colors ${selected(on)}`}>
               <div className="relative aspect-[16/10] overflow-hidden">
                 <VehicleMedia v={v} className="transition-transform duration-700 group-hover:scale-[1.04]" />
                 <span className={`absolute top-3 right-3 h-8 rounded-full flex items-center gap-1.5 px-3 text-[12px] font-bold uppercase tracking-[0.1em] ${on ? "bg-gold text-black" : "bg-black/60 text-white backdrop-blur-sm"}`}>{on ? <><Check size={14} /> Selected</> : "Select"}</span>
@@ -322,7 +428,7 @@ function StepVehicle({ b, e }: { b: BookingState; e: Errors }) {
                 )}
                 <div className="mt-auto flex items-end justify-between gap-3 pt-1">
                   <span className={`text-[12.5px] font-semibold ${am.cls}`}>{am.label}</span>
-                  <span className="text-right shrink-0">{v.rate ? <><span className="block text-[11px] text-muted">From</span><b className="h-serif text-xl text-gold">{gbp(v.rate)}</b><span className="text-[12px] text-muted"> /hr</span></> : <b className="h-serif text-xl text-gold">POA</b>}</span>
+                  <span className="text-right shrink-0">{v.poa ? <b className="h-serif text-xl text-gold">POA</b> : v.rate ? <><span className="block text-[11px] text-muted">From</span><b className="h-serif text-xl text-gold">{gbp(v.rate)}</b><span className="text-[12px] text-muted"> /hr</span></> : null}</span>
                 </div>
               </div>
             </button>
@@ -336,43 +442,70 @@ function StepVehicle({ b, e }: { b: BookingState; e: Errors }) {
   );
 }
 
-function PriceRows({ b, v }: { b: BookingState; v: Vehicle }) {
-  const est = estimate(b, v);
-  const rows: [string, string][] = [[`${est.hours} hours × ${gbp(est.rate!)}/hr`, gbp(est.base!)]];
-  if (est.extraMiles) rows.push([`Additional mileage (${est.extraMiles} miles)`, gbp(est.mileage!)]);
-  est.extrasList?.forEach((x) => rows.push([x.name, gbp(x.price)]));
+/** The price lines from the booking system: each journey's hours and mileage, then the extras. */
+function PriceRows({ quote }: { quote: Quote }) {
+  const two = quote.legs.length > 1;
+  const rows: [string, string][] = quote.legs.flatMap((l) => l.lines.map((x): [string, string] => [
+    two && !x.key.startsWith("addon:") ? `${l.leg === "return" ? "Return" : "Outbound"}: ${x.label}` : x.label, pence(x.amountPence)]));
+  if (quote.discountPence) rows.push(["Discount", `−${pence(quote.discountPence)}`]);
+  if (quote.taxPence) rows.push([quote.tax.label || "Tax", pence(quote.taxPence)]);
   return (
     <div className="rounded-lg border border-line bg-bg-3 overflow-hidden">
-      {rows.map(([k, val]) => <div key={k} className="flex justify-between gap-4 px-5 py-3 border-b border-line text-[14px]"><span className="text-muted">{k}</span><span className="text-white font-medium">{val}</span></div>)}
-      <div className="flex justify-between items-baseline gap-4 px-5 py-4"><span className="font-semibold text-white">Estimated total</span><b className="h-serif text-3xl text-gold">{gbp(est.total!)}</b></div>
+      {rows.map(([k, val], i) => <div key={`${k}${i}`} className="flex justify-between gap-4 px-5 py-3 border-b border-line text-[14px]"><span className="text-muted">{k}</span><span className="text-white font-medium">{val}</span></div>)}
+      <div className="flex justify-between items-baseline gap-4 px-5 py-4"><span className="font-semibold text-white">Estimated total</span><b className="h-serif text-3xl text-gold">{pence(quote.totalPence)}</b></div>
     </div>
   );
 }
 
+function priceNote(b: BookingState, q: Quote) {
+  const parts: string[] = [];
+  if (isHourly(b)) parts.push(`Based on ${b.duration} hours of hire.`);
+  else {
+    const miles = q.legs[0]?.routeMiles;
+    parts.push(miles != null ? `Based on a route of about ${Math.round(miles)} miles${isReturn(b) ? " each way" : ""}, with ${q.includedMiles} miles included per journey.` : "We'll confirm the mileage for your route.");
+  }
+  if (q.paymentMode === "deposit" && q.depositDuePence < q.totalPence) parts.push(`A deposit of ${pence(q.depositDuePence)} secures the booking once confirmed.`);
+  parts.push("Your final price is confirmed by our team.");
+  return parts.join(" ");
+}
+
 function StepExtras({ b }: { b: BookingState }) {
+  const { getVehicle, extras } = useCatalogue();
+  const q = useQuote();
   const v = getVehicle(b.vehicle);
-  const quote = needsQuote(b);
+  const quote = needsQuote(b, v);
   if (!v) return null;
   return (
     <>
       <Head title="Personalise your journey" sub="Add any extras, and check your estimated price." />
-      <Section title="Optional extras">
-        <div className="grid sm:grid-cols-2 gap-2.5">
-          {PRICING.extras.map((x) => { const on = b.extras.includes(x.id);
-            return <button key={x.id} type="button" aria-pressed={on} onClick={() => b.set({ extras: on ? b.extras.filter((y) => y !== x.id) : [...b.extras, x.id] })} className={`flex items-center gap-3 rounded-lg border p-4 text-left transition-colors ${selected(on)}`}>
-              <span className={`w-5 h-5 rounded flex items-center justify-center border shrink-0 ${on ? "bg-gold border-gold text-black" : "border-white/40"}`}>{on && <Check size={13} />}</span>
-              <span className="flex-1 text-[14.5px] font-semibold text-white">{x.name}</span>
-              <span className="text-gold text-[14px] font-semibold">+{gbp(x.price)}</span>
-            </button>; })}
-        </div>
-      </Section>
+      {extras.length > 0 && (
+        <Section title="Optional extras">
+          <div className="grid sm:grid-cols-2 gap-2.5">
+            {extras.map((x) => { const on = b.extras.includes(x.id);
+              return <button key={x.id} type="button" aria-pressed={on} onClick={() => b.set({ extras: on ? b.extras.filter((y) => y !== x.id) : [...b.extras, x.id] })} className={`flex items-center gap-3 rounded-lg border p-4 text-left transition-colors ${selected(on)}`}>
+                <span className={`w-5 h-5 rounded flex items-center justify-center border shrink-0 ${on ? "bg-gold border-gold text-black" : "border-white/40"}`}>{on && <Check size={13} />}</span>
+                <span className="flex-1 text-[14.5px] font-semibold text-white">{x.name}</span>
+                <span className="text-gold text-[14px] font-semibold">+{pence(x.pricePence)}</span>
+              </button>; })}
+          </div>
+        </Section>
+      )}
       <Section title="Special requests">
         <textarea rows={3} className={textarea} placeholder="Anything else we should know, such as a female chauffeur or accessibility needs" value={b.special} onChange={(x) => b.set({ special: x.target.value })} />
       </Section>
       <Section title="Your price">
-        {quote || v.poa
-          ? <p className="flex items-start gap-2.5 rounded-lg border border-gold/40 p-4 text-[14.5px] text-white"><Info size={18} className="text-gold shrink-0 mt-0.5" /><span>{v.poa ? "This vehicle is priced on application." : "Our team needs to confirm availability for this booking."} We&apos;ll send you a tailored quotation, and no payment is needed yet.</span></p>
-          : <><PriceRows b={b} v={v} /><p className="text-muted text-[13px] mt-3">{isHourly(b) ? `Based on ${b.duration} hours of hire.` : `Based on a typical journey${isReturn(b) ? " each way" : ""}.`} Your final price is confirmed by our team.</p></>}
+        {v.poa
+          ? <p className="flex items-start gap-2.5 rounded-lg border border-gold/40 p-4 text-[14.5px] text-white"><Info size={18} className="text-gold shrink-0 mt-0.5" /><span>This vehicle is priced on application. We&apos;ll send you a tailored quotation, and no payment is needed yet.</span></p>
+          : q.quote
+            ? <>
+                {!q.quote.available && <p className="flex items-start gap-2.5 rounded-lg border border-[#e0a53a]/40 p-4 text-[14.5px] text-[#ecd9b4] mb-3"><Info size={18} className="shrink-0 mt-0.5" /><span>{q.quote.legs.find((l) => !l.available)?.unavailableReason ?? "This vehicle is no longer free at that time."} Please choose another time, or send your request and our team will look for an alternative.</span></p>}
+                {quote && <p className="flex items-start gap-2.5 rounded-lg border border-gold/40 p-4 text-[14.5px] text-white mb-3"><Info size={18} className="text-gold shrink-0 mt-0.5" /><span>Our team needs to confirm availability for this booking. We&apos;ll confirm your price, and no payment is needed yet.</span></p>}
+                <PriceRows quote={q.quote} />
+                <p className="text-muted text-[13px] mt-3">{priceNote(b, q.quote)}</p>
+              </>
+            : q.error
+              ? <p role="alert" className="flex items-start gap-2.5 rounded-lg border border-[#ff8a85]/40 p-4 text-[14.5px] text-[#ffb3ae]"><AlertCircle size={18} className="shrink-0 mt-0.5" /><span>{q.error}</span></p>
+              : <p className="text-muted text-[14.5px]">{q.loading ? "Working out your price…" : "Complete your journey details to see your price."}</p>}
       </Section>
     </>
   );
@@ -403,11 +536,27 @@ function ReviewBlock({ title, step, b, children }: { title: string; step: number
   );
 }
 
+/** The waiting time and mileage policies, with the figures from the booking system, shown before the customer confirms. */
+function Policies() {
+  const { config } = useCatalogue();
+  const w = config?.waiting; const p = config?.pricing;
+  if (!w || !p) return null;
+  const pct = `${w.blockRateBp / 100}%`;
+  return (
+    <div className="rounded-lg border border-line bg-bg-3 p-4 sm:p-5 mb-6 text-[14px] text-white/90 space-y-2">
+      <h3 className="field-label mb-1">Good to know before you book</h3>
+      <p className="flex items-start gap-2"><Clock size={15} className="text-gold shrink-0 mt-0.5" /><span><b className="text-white">Waiting time:</b> {w.graceMinutes} minutes of complimentary waiting from your pick-up time. After that, {pct} of the vehicle&apos;s hourly rate for every {w.blockMinutes} minutes or part of {w.blockMinutes} minutes, which may be added after your journey.</span></p>
+      <p className="flex items-start gap-2"><Route size={15} className="text-gold shrink-0 mt-0.5" /><span><b className="text-white">Mileage:</b> up to {p.includedMiles} miles {p.mileageAllowanceScope === "journey" ? "per journey" : "per booking"} included, then {gbp(p.excessMilePence / 100)} per mile. Extra stops or route changes on the day may add mileage.</span></p>
+    </div>
+  );
+}
+
 function StepReview({ b, e }: { b: BookingState; e: Errors }) {
+  const { getVehicle, extras: allExtras, terms } = useCatalogue();
   const v = getVehicle(b.vehicle);
-  const quote = needsQuote(b);
-  const service = SERVICES.find((s) => s.id === b.service)?.name;
-  const extras = b.extras.map((id) => PRICING.extras.find((x) => x.id === id)?.name).filter(Boolean).join(", ");
+  const quote = needsQuote(b, v);
+  const service = useServiceList().find((s) => s.id === b.service)?.name;
+  const extras = b.extras.map((id) => allExtras.find((x) => x.id === id)?.name).filter(Boolean).join(", ");
   return (
     <>
       <Head title="Review your booking" sub="Check everything looks right, then send us your request." />
@@ -418,7 +567,7 @@ function StepReview({ b, e }: { b: BookingState; e: Errors }) {
         </ReviewBlock>
         <ReviewBlock title="Journey" step={2} b={b}>
           <p className="font-semibold">{service}</p>
-          <p>{b.pickup}{!isHourly(b) && ` → ${b.dest}`}</p>
+          <p>{b.pickup}{b.pickupDetails && <span className="text-muted"> ({b.pickupDetails})</span>}{!isHourly(b) && <> → {b.dest}{b.destDetails && <span className="text-muted"> ({b.destDetails})</span>}</>}</p>
           {b.stops && <p className="text-muted">Stops: {b.stops}</p>}
           <p>{niceDate(b.date)} at {b.time}{isHourly(b) && ` · ${b.duration} hours`}</p>
           {isReturn(b) && <p>Return: {niceDate(b.returnDate)} at {b.returnTime}</p>}
@@ -430,37 +579,67 @@ function StepReview({ b, e }: { b: BookingState; e: Errors }) {
           {b.onBehalf && <p className="text-muted">Booking on behalf of another passenger</p>}
         </ReviewBlock>
       </div>
-      {!quote && (
-        <>
-          <Section title="How would you like to pay?">
-            <div className="grid sm:grid-cols-3 gap-2.5 mb-3">
-              {([["deposit", "Pay a deposit"], ["full", "Pay in full"], ["later", "Pay later"]] as const).map(([k, name]) => <button key={k} type="button" aria-pressed={b.payMode === k} onClick={() => b.set({ payMode: k })} className={`rounded-lg border p-3.5 text-[14px] font-semibold text-white transition-colors ${selected(b.payMode === k)}`}>{name}</button>)}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {paymentService.methods.map((m) => <button key={m.id} type="button" aria-pressed={b.payMethod === m.id} onClick={() => b.set({ payMethod: m.id })} className={`rounded-full border px-4 h-10 text-[13.5px] font-semibold text-white transition-colors ${selected(b.payMethod === m.id)}`}>{m.label}</button>)}
-            </div>
-            <p className="text-muted text-[13.5px] mt-3">You won&apos;t be charged now. Once our team confirms your booking, we&apos;ll send you a secure payment link.</p>
-          </Section>
-        </>
-      )}
+      {!quote && <StepPayment b={b} e={e} />}
       {quote && <p className="flex items-start gap-2.5 rounded-lg border border-gold/40 p-4 text-[14.5px] text-white mb-7"><Info size={18} className="text-gold shrink-0 mt-0.5" /> We&apos;ll send this as a quote request, and no payment is needed yet.</p>}
+      {!quote && <Policies />}
       <label className="flex items-start gap-2.5"><input type="checkbox" className="mt-1" checked={b.consent} onChange={(x) => b.set({ consent: x.target.checked })} /><span className="text-white/90 text-[14.5px]">I consent to my data being processed for this booking, per the <Link href="/privacy" className="text-gold">privacy policy</Link>. <span className="text-gold">*</span></span></label>
       <div className="mt-2"><Err text={e.consent} /></div>
+      {!quote && (
+        <>
+          <label className="flex items-start gap-2.5 mt-4"><input type="checkbox" className="mt-1" checked={b.termsAccepted} onChange={(x) => b.set({ termsAccepted: x.target.checked })} />
+            <span className="text-white/90 text-[14.5px]">{terms?.checkbox ?? "I confirm that I have read and agree to the Terms & Conditions."} <Link href="/terms" target="_blank" className="text-gold underline">Read the Terms &amp; Conditions</Link>. <span className="text-gold">*</span></span></label>
+          <div className="mt-2"><Err text={e.terms} /></div>
+        </>
+      )}
     </>
   );
 }
 
+/** Payment: card deposit or full amount, or financing with Klarna / PayPal. No booking is confirmed until paid. */
+function StepPayment({ b, e }: { b: BookingState; e: Errors }) {
+  const { getVehicle, config } = useCatalogue();
+  const q = useQuote();
+  const v = getVehicle(b.vehicle);
+  const now = paysNow(b, v, config);
+  const total = q.quote?.totalPence ?? 0;
+  const options = q.quote ? offeredFor(config?.payment.options, total, q.quote.depositDuePence) : [];
+  // Keep the choice on an option that is actually offered (the first one, unless the customer picked another).
+  useEffect(() => {
+    if (options.length && !options.some((o) => o.option === b.payMode)) b.set({ payMode: options[0].option });
+  }, [options.map((o) => o.option).join(), b.payMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hold = config?.payment.checkoutHoldMinutes ?? 30;
+  if (!options.length) {
+    return <p className="flex items-start gap-2.5 rounded-lg border border-gold/40 p-4 text-[14.5px] text-white mb-7"><Info size={18} className="text-gold shrink-0 mt-0.5" /> Our team will confirm your journey and email you a secure payment link. Your booking is confirmed once the deposit is paid.</p>;
+  }
+  return (
+    <Section title={now ? "How would you like to pay?" : "How would you like to pay once confirmed?"}>
+      <PaymentOptions options={options} value={b.payMode} onChange={(o) => b.set({ payMode: o })} totalPence={total} />
+      <div className="mt-2"><Err text={e.payMode} /></div>
+      <p className="text-muted text-[13.5px] mt-3 flex items-start gap-2"><Lock size={14} className="text-gold shrink-0 mt-0.5" />
+        {now
+          ? `You'll pay on a secure ${b.payMode === "paypal" ? "PayPal" : "Stripe"} page. We hold your vehicle for ${hold} minutes while you pay, and your booking is confirmed as soon as payment is received.`
+          : "This vehicle is confirmed by our team first. We'll then email you a secure payment link, and your booking is confirmed once payment is received."}
+      </p>
+    </Section>
+  );
+}
+
 function SummaryPrice({ b }: { b: BookingState }) {
+  const { getVehicle } = useCatalogue();
+  const q = useQuote();
   const v = getVehicle(b.vehicle);
   if (!v) return <span>Choose a vehicle</span>;
-  if (needsQuote(b)) return <span>Quote</span>;
-  return <span>{gbp(estimate(b, v).total!)}</span>;
+  if (v.poa) return <span>Quote</span>;
+  if (q.quote) return <span>{pence(q.quote.totalPence)}</span>;
+  return <span>{v.rate ? `From ${gbp(v.rate)}/hr` : "Priced per journey"}</span>;
 }
 
 function SummaryBody({ b }: { b: BookingState }) {
+  const { getVehicle } = useCatalogue();
+  const q = useQuote();
   const v = getVehicle(b.vehicle);
-  const service = SERVICES.find((s) => s.id === b.service)?.name;
-  const quote = needsQuote(b);
+  const service = useServiceList().find((s) => s.id === b.service)?.name;
+  const poa = !!v?.poa;
   return (
     <>
       {v && <div className="aspect-[16/9] rounded-lg overflow-hidden mb-4"><VehicleMedia v={v} /></div>}
@@ -478,30 +657,53 @@ function SummaryBody({ b }: { b: BookingState }) {
       {v && <p className="text-muted text-[14px]">{b.pax} {b.pax === 1 ? "passenger" : "passengers"}</p>}
       {!v && !b.pickup && !service && <p className="text-muted text-[14px]">Your journey details will appear here as you go.</p>}
       <div className="flex justify-between items-baseline mt-4 pt-4 border-t border-gold/30">
-        <span className="text-[14px] text-muted">{quote && v ? "Pricing" : "Estimated total"}</span>
-        <span className="h-serif text-3xl text-gold">{v ? (quote ? "Quote" : gbp(estimate(b, v).total!)) : "—"}</span>
+        <span className="text-[14px] text-muted">{poa ? "Pricing" : q.quote ? "Estimated total" : v?.rate ? "Guide rate" : "Price"}</span>
+        <span className="h-serif text-3xl text-gold">{!v ? "—" : poa ? "Quote" : q.quote ? pence(q.quote.totalPence) : q.loading ? "…" : v.rate ? `${gbp(v.rate)}/hr` : "On your journey"}</span>
       </div>
-      {v && !quote && <p className="text-muted-2 text-[12.5px] mt-2">Your final price is confirmed by our team.</p>}
+      {v && !poa && <p className="text-muted-2 text-[12.5px] mt-2">{q.quote ? "Your final price is confirmed by our team." : "Add your journey to see your price."}</p>}
       <a href={BRAND.phoneHref} className="flex items-center gap-2 mt-4 pt-4 border-t border-line text-[14px] text-white hover:text-gold"><Phone size={15} className="text-gold" /> Need help? {BRAND.phone}</a>
     </>
   );
 }
 
 function Confirmation({ b }: { b: BookingState }) {
+  const { getVehicle, terms } = useCatalogue();
+  const services = useServiceList();
   const v = getVehicle(b.vehicle);
-  const quote = needsQuote(b);
-  const service = SERVICES.find((s) => s.id === b.service)?.name || "—";
-  const rows: [string, string][] = [["Service", service], ["Vehicle", v?.name || "—"], ["Date and time", `${niceDate(b.date)} at ${b.time}`], ["Pick-up", b.pickup], ...(!isHourly(b) ? [["Drop-off", b.dest] as [string, string]] : []), ["Lead passenger", b.name], ["Payment", "No payment taken"]];
+  const r = b.result;
+  const enquiry = !r;
+  const quote = enquiry || !!r.onRequest || b.slotState === "manual";
+  // A booking that had to be paid now but wasn't (the payment page couldn't open, or the customer came back).
+  const held = !!r?.payment?.required && r.money.paidPence === 0 && r.status === "awaiting_payment";
+  const service = r?.service?.title || services.find((s) => s.id === b.service)?.name || "—";
+
+  const legs = r?.legs ?? [];
+  const at = (iso: string) => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+  const rows: [string, string][] = [
+    ["Service", service], ["Vehicle", r?.vehicle?.name || v?.name || "—"],
+    ...(legs.length
+      ? legs.flatMap((l): [string, string][] => [[legs.length > 1 ? (l.leg === "return" ? "Return pick-up" : "Outbound pick-up") : "Date and time", at(l.startAt)], ...(legs.length > 1 ? [] : [["Pick-up", l.pickup ?? ""] as [string, string], ...(l.dropoff ? [["Drop-off", l.dropoff] as [string, string]] : [])])])
+      : [["Date and time", `${niceDate(b.date)} at ${b.time}`] as [string, string], ["Pick-up", b.pickup] as [string, string], ...(!isHourly(b) ? [["Drop-off", b.dest] as [string, string]] : [])]),
+    ...(legs.length > 1 ? [["Route", `${legs[0].pickup} ⇄ ${legs[0].dropoff}`] as [string, string]] : []),
+    ["Lead passenger", b.name],
+    ...(r && terms?.version ? [["Terms accepted", `Version ${terms.version}`] as [string, string]] : []),
+    ...(r ? [["Estimated total", pence(r.money.totalPence)] as [string, string]] : []),
+    ["Payment", r?.payment?.required ? (r.money.paidPence > 0 ? "Received" : "Not yet paid") : "No payment taken yet"],
+  ];
   return (
     <div className="max-w-[720px] mx-auto text-center rounded-lg border border-line bg-bg-2 p-6 sm:p-10" role="status">
       <CheckCircle size={52} className="text-gold mx-auto mb-5" />
-      <h2 className="h-serif text-3xl md:text-4xl mb-3">{quote ? "Quote request received" : "Booking request received"}</h2>
-      <p className="text-muted text-[16px] max-w-[520px] mx-auto">{quote ? "Thank you. Our team will prepare your tailored quotation and be in touch shortly." : "Thank you. Our team will be in touch to confirm your booking and send a secure payment link."}</p>
+      <h2 className="h-serif text-3xl md:text-4xl mb-3">{quote ? "Quote request received" : held ? "Your vehicle is held" : "Booking request received"}</h2>
+      <p className="text-muted text-[16px] max-w-[520px] mx-auto">{quote ? "Thank you. Our team will prepare your tailored quotation and be in touch shortly."
+        : held ? `Complete your payment within ${r?.holdMinutes ?? 30} minutes to confirm this booking. ${r?.payment?.error ?? ""}`
+        : "Thank you. Our team will confirm your journey and email you a secure payment link. Your booking is confirmed once payment is received."}</p>
+      {held && <Link href={`/lookup?ref=${encodeURIComponent(b.reference)}`} className="btn btn-gold mt-6">Complete Payment</Link>}
       <p className="label-caps mt-7 mb-1 !tracking-[0.2em]">Your reference</p>
       <p className="h-serif text-3xl text-gold tracking-wider">{b.reference}</p>
       <dl className="text-left rounded-lg border border-line bg-bg-3 mt-7 px-5">
         {rows.map(([k, val]) => <div key={k} className="flex justify-between gap-4 py-3 border-b border-line last:border-b-0 text-[14px]"><dt className="text-muted shrink-0">{k}</dt><dd className="text-white text-right break-words min-w-0">{val}</dd></div>)}
       </dl>
+      {!enquiry && <p className="text-muted text-[13.5px] mt-4">You can check this booking at any time under <Link href={`/lookup?ref=${encodeURIComponent(b.reference)}`} className="text-gold">Manage Booking</Link>, with your reference and email address.</p>}
       <div className="mt-7 flex gap-3 justify-center flex-wrap">
         <Link href="/" className="btn btn-gold">Return Home</Link>
         <button type="button" className="btn btn-outline" onClick={() => b.reset()}>Start a New Booking</button>

@@ -1,23 +1,25 @@
 /**
- * Payment abstraction. Live implementation uses Stripe hosted fields (PAY-01) —
- * card data is never processed or stored by this app. Additional methods
- * (Apple/Google Pay, PayPal, Klarna, OneLink) are subject to the client's
- * provider configuration and must not be claimed as available until confirmed.
+ * How a customer can pay. No card or account details are taken on this site: the customer pays on Stripe's secure
+ * Checkout page (cards, Apple Pay, Google Pay and Klarna) or on PayPal. Every booking is secured by a payment, so
+ * there is no "pay later" option. Klarna and PayPal are financing options: they pay us the full amount and the
+ * customer spreads the cost with them, subject to their eligibility checks.
  */
-export type PayMode = "deposit" | "full" | "later";
-export type PayMethod = "card" | "applepay" | "googlepay" | "paypal" | "klarna" | "onelink";
+export type PayOption = "deposit" | "full" | "klarna" | "paypal";
+export type PayOptions = Record<PayOption, boolean>;
+export type OfferedOption = { option: PayOption; amountPence: number; financing: boolean };
 
-export const paymentService = {
-  methods: [
-    { id: "card" as const, label: "Card", note: "Visa · Mastercard · Amex (Stripe)" },
-    { id: "applepay" as const, label: "Apple Pay", note: "subject to config" },
-    { id: "googlepay" as const, label: "Google Pay", note: "subject to config" },
-    { id: "paypal" as const, label: "PayPal", note: "subject to config" },
-    { id: "klarna" as const, label: "Klarna", note: "subject to config" },
-    { id: "onelink" as const, label: "OneLink", note: "subject to config" },
-  ],
-  async createIntent(): Promise<{ demo: true; clientSecret: null }> {
-    // TODO: create a Stripe PaymentIntent server-side and mount hosted fields.
-    return { demo: true, clientSecret: null };
-  },
+export const PAY_OPTION_INFO: Record<PayOption, { label: string; detail: string; financing: boolean }> = {
+  deposit: { label: "Pay a deposit by card", detail: "Secure your booking now and pay the balance before your journey.", financing: false },
+  full: { label: "Pay in full by card", detail: "Visa, Mastercard and Amex, plus Apple Pay or Google Pay on supported devices.", financing: false },
+  klarna: { label: "Klarna", detail: "Pay in instalments or later with Klarna. Subject to Klarna's eligibility checks.", financing: true },
+  paypal: { label: "PayPal", detail: "Pay with PayPal, or spread the cost with PayPal Pay in 3 where you're eligible.", financing: true },
 };
+
+const ORDER: PayOption[] = ["deposit", "full", "klarna", "paypal"];
+
+/** The options to show for a price before the booking exists, from what the business has switched on. */
+export function offeredFor(on: Partial<PayOptions> | undefined, totalPence: number, depositPence: number): OfferedOption[] {
+  if (!on) return [];
+  return ORDER.filter((k) => on[k] && (k !== "deposit" || (depositPence > 0 && depositPence < totalPence)))
+    .map((k) => ({ option: k, amountPence: k === "deposit" ? depositPence : totalPence, financing: PAY_OPTION_INFO[k].financing }));
+}

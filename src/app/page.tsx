@@ -1,12 +1,15 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMeta } from "@/lib/seo";
 import { ArrowRight, Gem, ShieldCheck, Zap, Headphones } from "@/components/icons";
-import { FLEET, VEHICLE_TYPES, vehImage, vehiclesOfType } from "@/data/fleet";
+import { VEHICLE_TYPES, vehImage, vehiclesOfType } from "@/data/fleet";
+import { getFleet } from "@/lib/catalogue";
 import { HeroSearch } from "@/components/HeroSearch";
 import { Carousel } from "@/components/Carousel";
 import { ServiceCard } from "@/components/ServiceCard";
 import { HomeAbout } from "@/components/HomeAbout";
 import { SERVICES } from "@/data/services";
-import { AIRPORTS } from "@/data/airports";
+import { loadAirports } from "@/data/airports";
 import { VehicleCard } from "@/components/VehicleCard";
 import { SectionHead } from "@/components/SectionHead";
 import { Reveal } from "@/components/Reveal";
@@ -17,11 +20,17 @@ import { CtaBanner } from "@/components/ui";
 import { FaqAccordion } from "@/components/FaqAccordion";
 import { BookingStepsSection } from "@/components/DetailSections";
 
-const byPhoto = [...FLEET.filter((v) => !v.poa)].sort((a, b) => (vehImage(b.id) ? 1 : 0) - (vehImage(a.id) ? 1 : 0));
+
+export const metadata: Metadata = pageMeta({
+  title: "Superluxe Chauffeurs — Luxury Chauffeur Service UK", absoluteTitle: true, path: "/",
+  description: "Exceptional chauffeur-driven travel across the UK. Arrive in a class of your own.",
+});
 
 const trust = [[Gem, "Premium Fleet", "World-class vehicles"], [ShieldCheck, "Trusted Service", "Professional chauffeurs"], [Zap, "Flexible Hire", "Hourly, daily & more"], [Headphones, "Dedicated Support", "Here when you need us"]] as const;
 
-export default function Home() {
+export default async function Home() {
+  const [FLEET, AIRPORTS] = await Promise.all([getFleet(), loadAirports()]);
+  const byPhoto = [...FLEET].sort((a, b) => (vehImage(b) ? 1 : 0) - (vehImage(a) ? 1 : 0));
   return (
     <>
       {/* Hero */}
@@ -82,7 +91,8 @@ export default function Home() {
                   <div className="flex items-start justify-between gap-3 p-4 lg:p-5 flex-1">
                     <div className="min-w-0">
                       <h3 className="h-serif text-[19px] lg:text-[22px] leading-snug">{t.name}</h3>
-                      <p className="text-muted text-[13.5px] mt-1">{t.tagline} · {vehiclesOfType(t.id).length} cars</p>
+                      <p className="text-muted text-[13.5px] mt-1">{t.tagline} · {vehiclesOfType(FLEET, t.id).length} cars</p>
+
                     </div>
                     <ArrowRight size={18} className="hidden sm:block text-gold shrink-0 mt-1.5 transition-transform group-hover:translate-x-1" />
                   </div>

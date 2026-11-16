@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
+import { JsonLd, pageMeta, vehicleLd } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Users, Luggage, Thermometer, Armchair, MonitorSmartphone, ShieldCheck, UserCheck, Clock, type IconType } from "@/components/icons";
-import { FLEET, getVehicle, vehImage } from "@/data/fleet";
+import { brandOf, findVehicle, vehImage } from "@/data/fleet";
+import { getFleetWithPoa } from "@/lib/catalogue";
+
 import { vehicleDetails } from "@/data/vehicleDetails";
 import { sectionImage } from "@/data/media";
 import { gbp, AVAIL_META } from "@/lib/format";
@@ -10,16 +13,21 @@ import { CtaBanner } from "@/components/ui";
 import { Reveal } from "@/components/Reveal";
 import { BookingStepsSection, DetailHero, FaqSection, FeatureGrid, FleetCarouselSection, GlanceCard, SplitSection, StandardsSection } from "@/components/DetailSections";
 
-export function generateStaticParams() { return FLEET.map((v) => ({ id: v.id })); }
-export function generateMetadata({ params }: { params: { id: string } }): Metadata {
-  const v = getVehicle(params.id);
-  return { title: v ? (v.poa ? v.name : `${v.name} Chauffeur Hire London`) : "Vehicle", description: v?.desc };
+// Pages for the fleet as it is at build time; vehicles added later in the dashboard are rendered on first visit.
+export async function generateStaticParams() { return (await getFleetWithPoa()).map((v) => ({ id: v.id })); }
+export const revalidate = 60;
+export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+  const v = findVehicle(await getFleetWithPoa(), params.id);
+  if (!v) return { title: "Vehicle" };
+  return pageMeta({ title: v.poa ? v.name : `${v.name} Chauffeur Hire London`, description: v.desc, path: `/fleet/${v.id}`, image: vehImage(v) });
 }
 
-export default function VehicleDetail({ params }: { params: { id: string } }) {
-  const v = getVehicle(params.id);
+export default async function VehicleDetail({ params }: { params: { id: string } }) {
+  const FLEET = await getFleetWithPoa();
+  const v = findVehicle(FLEET, params.id);
   if (!v) notFound();
-  const image = vehImage(v.id) || sectionImage("about")!;
+  const image = vehImage(v) || sectionImage("about")!;
+
   const crumbs: [string, string?][] = [["Home", "/"], ["Fleet", "/fleet"], [v.name]];
 
   if (v.poa) return (
@@ -51,6 +59,7 @@ export default function VehicleDetail({ params }: { params: { id: string } }) {
 
   return (
     <>
+      <JsonLd data={vehicleLd({ name: v.name, description: v.desc, path: `/fleet/${v.id}`, image: vehImage(v), brand: brandOf(v), ratePerHour: v.rate })} />
       <DetailHero title={`${v.name} Chauffeur Hire London`} eyebrow={v.cat} lead={v.desc} image={image} crumbs={crumbs} primary={{ label: "Request Chauffeur Quote", href: `/contact?vehicle=${v.id}` }} secondary={{ label: "Book Your Ride", href: bookHref }} />
       <FeatureGrid features={features} cta={{ label: "Book Your Ride", href: bookHref }} />
 
@@ -73,7 +82,7 @@ export default function VehicleDetail({ params }: { params: { id: string } }) {
             </div>
           </Reveal>
           <Reveal>
-            <GlanceCard title="At a glance" rows={[["Category", v.cat], ["Passengers", `Up to ${v.pax}`], ["Large luggage", String(v.lgBags)], ["Small luggage", String(v.smBags)], ["Guide hourly rate", `${gbp(v.rate!)}/hr`], ["Availability", <span key="a" className={`font-semibold text-[13px] ${am.cls}`}>{am.label}</span>]]} />
+            <GlanceCard title="At a glance" rows={[["Category", v.cat], ["Passengers", `Up to ${v.pax}`], ["Large luggage", String(v.lgBags)], ["Small luggage", String(v.smBags)], ...(v.rate ? [["Guide hourly rate", `${gbp(v.rate)}/hr`] as [string, string]] : []), ["Availability", <span key="a" className={`font-semibold text-[13px] ${am.cls}`}>{am.label}</span>]]} />
           </Reveal>
         </div>
       </section>

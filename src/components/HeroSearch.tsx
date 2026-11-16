@@ -2,8 +2,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Route, Plane, Clock, MapPin, Flag, Calendar, Car, Search, type IconType } from "@/components/icons";
-import { Autocomplete, DatePicker, Select } from "./Pickers";
-import { AIRPORTS } from "@/data/airports";
+import { DatePicker, Select } from "./Pickers";
+import { AddressField, type Point } from "./AddressField";
+import { useCatalogue } from "./FleetProvider";
 import { VEHICLE_TYPES } from "@/data/fleet";
 import { useBooking, type BookingState } from "@/store/booking";
 
@@ -28,15 +29,17 @@ function Field({ label, icon: Icon, children }: { label: string; icon: IconType;
 }
 
 const HOUR_OPTIONS = HOURS.map((h) => ({ value: String(h), label: `${h} hours` }));
-const AIRPORT_OPTIONS = AIRPORTS.map((a) => `${a.name} Airport (${a.code})`);
 const TYPE_OPTIONS = [{ value: "", label: "All types" }, ...VEHICLE_TYPES.map((t) => ({ value: t.id, label: t.name }))];
 
 export function HeroSearch() {
   const router = useRouter();
   const setBooking = useBooking((s) => s.set);
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("point-to-point");
+  const { airports } = useCatalogue();
   const [pickup, setPickup] = useState("");
+  const [pickupPoint, setPickupPoint] = useState<Point | null>(null);
   const [destination, setDestination] = useState("");
+  const [destPoint, setDestPoint] = useState<Point | null>(null);
   const [hours, setHours] = useState("2");
   const [date, setDate] = useState("");
   const [type, setType] = useState("");
@@ -53,10 +56,10 @@ export function HeroSearch() {
     e.preventDefault();
     // Journey details go to the session-only booking store, never the URL, and pre-fill the booking flow.
     const patch: Partial<BookingState> = { service: tab };
-    if (pickup) patch.pickup = pickup;
+    if (pickup) { patch.pickup = pickup; patch.pickupPoint = pickupPoint; }
     if (tab === "hourly-hire") patch.duration = Number(hours);
     else if (destination) {
-      patch.dest = destination;
+      patch.dest = destination; patch.destPoint = destPoint;
       if (tab === "airport-transfers") patch.airport = destination;
     }
     if (date) { patch.date = date; patch.time = ""; patch.slotState = ""; }
@@ -76,7 +79,7 @@ export function HeroSearch() {
       </div>
       <form onSubmit={submit} className="grid sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-[1.25fr_1.25fr_1fr_1fr_auto] gap-4 items-end p-5 lg:p-6">
         <Field label="Pickup location" icon={MapPin}>
-          <input value={pickup} onChange={(e) => setPickup(e.target.value)} placeholder="Address or postcode" autoComplete="street-address" className={control} />
+          <AddressField value={pickup} point={pickupPoint} onChange={(t, p) => { setPickup(t); setPickupPoint(p); }} airports={airports} placeholder="Address, hotel or airport" className={control} />
         </Field>
         {tab === "hourly-hire" ? (
           <Field label="Hours required" icon={Clock}>
@@ -84,9 +87,8 @@ export function HeroSearch() {
           </Field>
         ) : (
           <Field label={tab === "airport-transfers" ? "Airport" : "Drop-off location"} icon={tab === "airport-transfers" ? Plane : Flag}>
-            {tab === "airport-transfers"
-              ? <Autocomplete value={destination} onChange={setDestination} suggestions={AIRPORT_OPTIONS} placeholder="e.g. Heathrow Terminal 5" className={control} />
-              : <input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Address or postcode" className={control} />}
+            <AddressField value={destination} point={destPoint} onChange={(t, p) => { setDestination(t); setDestPoint(p); }}
+              airports={tab === "airport-transfers" ? airports : []} placeholder={tab === "airport-transfers" ? "Choose an airport" : "Address, hotel or airport"} className={control} />
           </Field>
         )}
         <Field label="Pickup date" icon={Calendar}>

@@ -28,6 +28,7 @@ export {
   PiInstagramLogo as Instagram,
   PiLightning as Zap,
   PiList as Menu,
+  PiLockSimple as Lock,
   PiMagnifyingGlass as Search,
   PiMapPin as MapPin,
   PiMedal as Medal,

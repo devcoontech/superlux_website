@@ -2,7 +2,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight, Wrench, ClipboardCheck, SprayBottle, HeartHandshake, type IconType } from "@/components/icons";
 import { BOOKING_STEPS, STANDARDS } from "@/data/vehicleDetails";
-import { FLEET, getVehicle } from "@/data/fleet";
+import { findVehicle } from "@/data/fleet";
+import { getFleet } from "@/lib/catalogue";
+import { JsonLd, breadcrumbLd, faqLd } from "@/lib/seo";
 import { BRAND } from "@/data/brand";
 import { Carousel } from "./Carousel";
 import { FaqItem } from "./FaqItem";
@@ -20,6 +22,7 @@ export function DetailHero({ title, eyebrow, lead, image, crumbs, primary, secon
     <section className="relative min-h-[72svh] flex items-end overflow-hidden pt-[130px] pb-14 lg:pb-20">
       <img src={image} alt="" className="absolute inset-0 w-full h-full object-cover" />
       <div className="absolute inset-0" style={{ background: "linear-gradient(90deg,rgba(6,6,7,.9),rgba(6,6,7,.55) 50%,rgba(6,6,7,.2)),linear-gradient(180deg,rgba(6,6,7,.6),transparent 30%,rgba(6,6,7,.75) 80%,var(--bg))" }} />
+      <JsonLd data={breadcrumbLd(crumbs)} />
       <div className="container-x relative w-full">
         <nav className="flex flex-wrap items-center text-[13px] text-white/90 mb-5" aria-label="Breadcrumb">
           {crumbs.map(([label, href], i) => (
@@ -131,8 +134,13 @@ export function BookingStepsSection({ title, bookHref }: { title: string; bookHr
   );
 }
 
-export function FleetCarouselSection({ eyebrow, title, sub, ids, tinted = true }: { eyebrow: string; title: string; sub?: string; ids?: string[]; tinted?: boolean }) {
-  const vehicles = ids ? ids.map(getVehicle).filter((v): v is NonNullable<typeof v> => !!v) : FLEET.filter((v) => !v.poa);
+export async function FleetCarouselSection({ eyebrow, title, sub, ids, tinted = true }: { eyebrow: string; title: string; sub?: string; ids?: string[]; tinted?: boolean }) {
+  const fleet = await getFleet();
+  // Recommended vehicles that are no longer in the fleet are skipped; with none left, the whole fleet is shown.
+  const picked = ids ? ids.map((id) => findVehicle(fleet, id)).filter((v): v is NonNullable<typeof v> => !!v) : [];
+  const vehicles = picked.length ? picked : fleet;
+  if (!vehicles.length) return null;
+
   return (
     <section className={`py-20 lg:py-28 ${tinted ? "bg-bg-2" : ""}`}>
       <div className="container-x">
@@ -149,6 +157,7 @@ export function FaqSection({ faqs }: { faqs: { q: string; a: string }[] }) {
     <section className="py-20 lg:py-28">
       <div className="container-x max-w-[860px]">
         <SectionHead eyebrow="FAQs" title="Frequently asked questions" />
+        <JsonLd data={faqLd(faqs)} />
         <div className="border-t border-line">{faqs.map((f, i) => <FaqItem key={f.q} q={f.q} a={f.a} open={i === 0} />)}</div>
       </div>
     </section>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { Suspense } from "react";
 import { Phone, Mail, MapPin, ArrowRight, WhatsApp, Instagram, TikTok } from "@/components/icons";
 import Link from "next/link";
@@ -12,7 +13,7 @@ import { sectionImage } from "@/data/media";
 import { BRAND } from "@/data/brand";
 import { FAQS } from "@/data/faqs";
 
-export const metadata: Metadata = { title: "Contact & Quote", description: "Call, WhatsApp or send an enquiry to request a quotation from Superluxe Chauffeurs in London." };
+export const metadata: Metadata = pageMeta({ title: "Contact & Quote", path: "/contact", description: "Call, WhatsApp or send an enquiry to request a quotation from Superluxe Chauffeurs in London." });
 
 const methods = [
   { icon: Phone, title: "Call us", text: "The quickest way to reach us about a journey or an urgent change.", value: BRAND.phone, href: BRAND.phoneHref, external: false },

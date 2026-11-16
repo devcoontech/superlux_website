@@ -1,8 +1,19 @@
+import { apiPost } from "@/lib/api";
 import type { EnquiryInput } from "@/schemas/booking";
-/** Creates a CRM enquiry from the contact/quote form (WEB-07, CRM-01). Demo no-op. */
+
+/**
+ * Website enquiries (contact form, home-page query, price-on-application quotes, requests for a time the calendar
+ * shows as taken). They reach the team in the dashboard under Enquiries, and by email.
+ */
+export type EnquiryKind = "contact" | "query" | "quote" | "slot";
+
 export const enquiryService = {
-  async submit(input: EnquiryInput): Promise<{ ok: boolean; demo: true }> {
-    // TODO: POST to intake interface; triggers acknowledgement + staff emails.
-    return { ok: true, demo: true };
+  submit(input: EnquiryInput & { kind: EnquiryKind; vehicle?: string | null; vehicleLabel?: string | null }) {
+    return apiPost<{ reference: string }>("/api/public/enquiries", {
+      kind: input.kind, name: input.name.trim(), email: input.email.trim(), phone: input.phone.trim(),
+      service: input.service || null, vehicle: input.vehicle || null, vehicleLabel: input.vehicleLabel || null,
+      pickup: input.pickup || null, dropoff: input.dest || null, date: input.date || null, time: input.time || null,
+      passengers: input.pax ?? null, luggage: input.luggage ?? null, message: input.notes || null, consent: input.consent,
+    });
   },
 };

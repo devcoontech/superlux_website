@@ -12,14 +12,14 @@ const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
 const parseIso = (s: string) => new Date(`${s}T00:00:00`);
 
 // Scrolls only the list itself; scrollIntoView can also move the page behind a fixed panel.
-function scrollWithin(el: HTMLElement | null | undefined, center = false) {
+export function scrollWithin(el: HTMLElement | null | undefined, center = false) {
   const box = el?.parentElement; if (!el || !box) return;
   if (center) { box.scrollTop = el.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2; return; }
   if (el.offsetTop < box.scrollTop) box.scrollTop = el.offsetTop;
   else if (el.offsetTop + el.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = el.offsetTop + el.offsetHeight - box.clientHeight;
 }
 
-function usePopover<T extends HTMLElement>(matchWidth = true) {
+export function usePopover<T extends HTMLElement>(matchWidth = true) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<T>(null);
   const popRef = useRef<HTMLDivElement>(null);

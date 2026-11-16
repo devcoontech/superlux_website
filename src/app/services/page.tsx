@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { SERVICES, EXTRA_SERVICE_PAGES } from "@/data/services";
 import { CtaBanner, PageHero } from "@/components/ui";
 import { Reveal } from "@/components/Reveal";
 import { ServiceCard } from "@/components/ServiceCard";
 
-export const metadata: Metadata = { title: "Our Services", description: "From airport transfers to weddings and corporate accounts — a complete chauffeur service." };
+export const metadata: Metadata = pageMeta({ title: "Our Services", path: "/services", image: "/assets/images/services/corporate.webp", description: "From airport transfers to weddings and corporate accounts — a complete chauffeur service." });
 const all = [...SERVICES, EXTRA_SERVICE_PAGES["chauffeur-service-london"]];
 
 export default function ServicesIndex() {

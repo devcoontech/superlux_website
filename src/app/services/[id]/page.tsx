@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { JsonLd, pageMeta, serviceLd } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { Check, UserCheck, Gem, Clock, Headphones, Star, MapPin, ShieldCheck, Medal, type IconType } from "@/components/icons";
 import { SERVICES, EXTRA_SERVICE_PAGES, getService } from "@/data/services";
@@ -8,7 +9,10 @@ import { CtaBanner } from "@/components/ui";
 import { BookingStepsSection, DetailHero, FaqSection, FeatureGrid, FleetCarouselSection, SplitSection, StandardsSection } from "@/components/DetailSections";
 
 export function generateStaticParams() { return [...SERVICES.map((s) => ({ id: s.id })), ...Object.keys(EXTRA_SERVICE_PAGES).map((id) => ({ id }))]; }
-export function generateMetadata({ params }: { params: { id: string } }): Metadata { const s = getService(params.id); return { title: s ? s.name : "Service", description: s?.blurb }; }
+export function generateMetadata({ params }: { params: { id: string } }): Metadata {
+  const s = getService(params.id);
+  return s ? pageMeta({ title: s.name, description: s.blurb, path: `/services/${s.id}`, image: serviceImage(s.id) }) : { title: "Service" };
+}
 
 const HIGHLIGHT_ICONS: IconType[] = [Star, Medal, MapPin, ShieldCheck];
 
@@ -27,6 +31,7 @@ export default function ServiceDetail({ params }: { params: { id: string } }) {
   ];
   return (
     <>
+      <JsonLd data={serviceLd({ name: s.name, description: s.blurb, path: `/services/${s.id}`, image, serviceType: s.name })} />
       <DetailHero title={s.name} eyebrow={s.tagline} lead={s.blurb} image={image} crumbs={[["Home", "/"], ["Services", "/services"], [s.name]]} primary={{ label: "Request Chauffeur Quote", href: "/contact" }} secondary={{ label: "Book This Service", href: bookHref }} />
       <FeatureGrid features={features} cta={{ label: "Book Your Ride", href: bookHref }} />
       <SplitSection tinted eyebrow="The Experience" title={`${s.name} with Superluxe`} image={image} imageAlt={s.name}>

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { Suspense } from "react";
 import { BookingWizard } from "@/components/BookingWizard";
 
-export const metadata: Metadata = { title: "Book Your Chauffeur", description: "Book your chauffeur online in five simple steps." };
+export const metadata: Metadata = pageMeta({ title: "Book Your Chauffeur", path: "/book", image: "/assets/images/sections/cta-bg.webp", description: "Book your chauffeur online in five simple steps." });
 
 export default function BookPage() {
   return (

@@ -6,24 +6,21 @@ import { ChevronDown, Menu, X } from "@/components/icons";
 import { Logo } from "./Logo";
 import { NAV_LINKS } from "@/data/navigation";
 import { EXTRA_SERVICE_PAGES, SERVICES } from "@/data/services";
-import { FLEET } from "@/data/fleet";
-import { AIRPORTS } from "@/data/airports";
+import { useCatalogue } from "./FleetProvider";
 
 type SubMenu = { all: { label: string; href: string }; groups: { title?: string; links: { label: string; href: string }[] }[] };
 
-const SUB_MENUS: Record<string, SubMenu> = {
-  "/fleet": {
-    all: { label: "View Full Fleet", href: "/fleet" },
-    groups: [{ links: FLEET.map((v) => ({ label: v.name, href: `/fleet/${v.id}` })) }],
-  },
-  "/services": {
-    all: { label: "View All Services", href: "/services" },
-    groups: [
-      { title: "Services", links: [...SERVICES, ...Object.values(EXTRA_SERVICE_PAGES)].map((s) => ({ label: s.name, href: `/services/${s.id}` })) },
-      { title: "Airports", links: AIRPORTS.map((a) => ({ label: `${a.name} Airport`, href: `/airports/${a.id}` })) },
-    ],
-  },
-};
+const fleetMenu = (fleet: { id: string; name: string }[]): SubMenu => ({
+  all: { label: "View Full Fleet", href: "/fleet" },
+  groups: [{ links: fleet.map((v) => ({ label: v.name, href: `/fleet/${v.id}` })) }],
+});
+const servicesMenu = (airports: { slug: string; name: string }[]): SubMenu => ({
+  all: { label: "View All Services", href: "/services" },
+  groups: [
+    { title: "Services", links: [...SERVICES, ...Object.values(EXTRA_SERVICE_PAGES)].map((s) => ({ label: s.name, href: `/services/${s.id}` })) },
+    { title: "Airports", links: airports.map((a) => ({ label: /(RAF|Airport|Aerodrome|Airfield)/i.test(a.name) ? a.name : `${a.name} Airport`, href: `/airports/${a.slug}` })) },
+  ],
+});
 
 export function Nav() {
   const [scrolled, setScrolled] = useState(false);
@@ -31,6 +28,9 @@ export function Nav() {
   const [dropdown, setDropdown] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const pathname = usePathname();
+  const { fleet, airports } = useCatalogue();
+  const SUB_MENUS: Record<string, SubMenu> = { "/services": servicesMenu(airports), "/fleet": fleetMenu(fleet) };
+
 
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 40);

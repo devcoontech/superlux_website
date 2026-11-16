@@ -6,6 +6,7 @@ import { SERVICES } from "@/data/services";
 import { Select } from "./Pickers";
 import { enquiryService } from "@/services/enquiryService";
 import { analyticsService } from "@/services/analyticsService";
+import { ApiError } from "@/lib/api";
 
 const SERVICE_OPTIONS = ["Not sure yet", ...SERVICES.map((s) => s.name)].map((n) => ({ value: n, label: n }));
 const input = "bg-white/[0.04] border border-white/15 rounded-md px-3.5 text-[15px] text-white placeholder:text-muted-2 focus:border-gold focus:outline-none w-full";
@@ -13,6 +14,7 @@ const input = "bg-white/[0.04] border border-white/15 rounded-md px-3.5 text-[15
 export function QueryForm() {
   const [sentTo, setSentTo] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -21,10 +23,17 @@ export function QueryForm() {
     const email = String(f.get("email") || "").trim();
     const phone = String(f.get("phone") || "").trim();
     if (!name || !phone || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !f.get("consent")) { setErr("Please complete the required fields and provide consent."); return; }
-    setErr(null);
-    await enquiryService.submit({ name, email, phone, notes: [f.get("service"), f.get("query")].filter(Boolean).join(" — "), consent: true });
-    analyticsService.track("quote_submitted");
-    setSentTo(name);
+    setErr(null); setBusy(true);
+    try {
+      const service = String(f.get("service") || "");
+      await enquiryService.submit({ kind: "query", name, email, phone, service: service && service !== "Not sure yet" ? service : undefined, notes: String(f.get("query") || "") || undefined, consent: true });
+      analyticsService.track("quote_submitted");
+      setSentTo(name);
+    } catch (x) {
+      setErr(x instanceof ApiError ? x.message : "We couldn't send your query just now. Please try again, or call us.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (sentTo) return (
@@ -50,7 +59,8 @@ export function QueryForm() {
       <label className="block mt-4"><span className="field-label block mb-2">Your query</span><textarea name="query" rows={3} className={`${input} py-3`} placeholder="Dates, locations, passengers, preferred vehicle…" /></label>
       <label className="flex items-start gap-3 mt-4"><input type="checkbox" name="consent" className="mt-1 w-4 h-4 shrink-0" /><span className="text-muted text-[14px] leading-snug">I consent to Superluxe processing my data to respond to this query, per the <Link href="/privacy" className="text-gold underline underline-offset-2">privacy policy</Link>. <span className="text-gold">*</span></span></label>
       {err && <p className="text-[#ff8a85] text-[14px] mt-3" role="alert">{err}</p>}
-      <button className="btn btn-gold w-full mt-5 h-[52px] !py-0">Send Query <ArrowRight size={15} /></button>
+      <button className="btn btn-gold w-full mt-5 h-[52px] !py-0 disabled:opacity-60" disabled={busy}>{busy ? "Sending…" : "Send Query"} <ArrowRight size={15} /></button>
+
     </form>
   );
 }

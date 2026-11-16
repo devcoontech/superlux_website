@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { X, Users, Luggage, Briefcase, ArrowRight } from "@/components/icons";
 import { useVehicleModal } from "@/store/vehicleModal";
-import { getVehicle } from "@/data/fleet";
+import { useCatalogue } from "./FleetProvider";
 import { VehicleMedia } from "./VehicleArt";
 import { gbp, AVAIL_META } from "@/lib/format";
 
@@ -14,7 +14,9 @@ export function VehicleModal() {
   const router = useRouter();
   const closeRef = useRef<HTMLButtonElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+  const { getVehicle } = useCatalogue();
   const v = openId ? getVehicle(openId) : null;
+
 
   useEffect(() => {
     if (!openId) return;
@@ -55,7 +57,7 @@ export function VehicleModal() {
               <div className="vm-spec"><Briefcase size={20} className="text-gold shrink-0" /><div><b>{v.smBags}</b><span>Small bags</span></div></div>
             </div>
           )}
-          <div className="vm-price"><span className="text-muted text-[13px]">{v.poa ? "Pricing" : "Guide hourly rate"}</span><b>{v.poa ? "Price on Application" : `${gbp(v.rate!)}/hr`}</b></div>
+          <div className="vm-price"><span className="text-muted text-[13px]">{v.poa ? "Pricing" : v.rate ? "Guide hourly rate" : "Pricing"}</span><b>{v.poa ? "Price on Application" : v.rate ? `${gbp(v.rate)}/hr` : "Priced for your journey"}</b></div>
           {v.poa
             ? <a href="/contact?vehicle=other" className="btn btn-gold w-full" onClick={close}>Request a Quote <ArrowRight size={15} /></a>
             : <button className="btn btn-gold w-full" onClick={book}>Book This Vehicle <ArrowRight size={15} /></button>}

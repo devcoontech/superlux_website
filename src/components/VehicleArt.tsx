@@ -3,11 +3,12 @@ import { vehImage } from "@/data/fleet";
 
 // Real supplied photo when available, else the styled placeholder SVG.
 export function VehicleMedia({ v, className = "" }: { v: Vehicle; className?: string }) {
-  const img = v.poa ? null : vehImage(v.id);
+  const img = vehImage(v);
   if (img) return <img src={img} alt={v.name} loading="lazy" decoding="async" className={className} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />;
   return <VehicleArt body={v.poa ? "poa" : v.body} className={className} />;
 }
-export const hasPhoto = (v: Vehicle) => !v.poa && !!vehImage(v.id);
+export const hasPhoto = (v: Vehicle) => !!vehImage(v);
+
 
 // Brand-styled placeholder silhouette (see ASSET-MAP.md). Varies by body type.
 export function VehicleArt({ body, className = "" }: { body: VehicleBody; className?: string }) {

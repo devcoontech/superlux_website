@@ -4,6 +4,7 @@ import { Reveal } from "./Reveal";
 import { Placeholder } from "./VehicleArt";
 import { QueryForm } from "./QueryForm";
 import { BRAND } from "@/data/brand";
+import { JsonLd, breadcrumbLd } from "@/lib/seo";
 
 export function PageHero({ title, eyebrow, lead, crumbs, image }: { title: string; eyebrow: string; lead?: string; crumbs: [string, string?][]; image?: string }) {
   return (
@@ -12,6 +13,7 @@ export function PageHero({ title, eyebrow, lead, crumbs, image }: { title: strin
         ? <img src={image} alt="" className="absolute inset-0 w-full h-full object-cover object-[center_62%]" />
         : <div className="absolute inset-0 opacity-50"><Placeholder label="" /></div>}
       <div className="absolute inset-0" style={{ background: image ? "linear-gradient(90deg,rgba(6,6,7,.9),rgba(6,6,7,.62) 50%,rgba(6,6,7,.25)),linear-gradient(180deg,rgba(6,6,7,.6),transparent 40%,rgba(6,6,7,.75))" : "linear-gradient(180deg,rgba(6,6,7,.8),var(--bg))" }} />
+      <JsonLd data={breadcrumbLd(crumbs)} />
       <div className="container-x relative">
         <nav className={`flex gap-2 items-center text-[12.5px] mb-4 ${image ? "text-white/90" : "text-muted-2"}`} aria-label="Breadcrumb">
           {crumbs.map((c, i) => i < crumbs.length - 1 ? <span key={i}>{c[1] ? <Link href={c[1]} className="hover:text-gold">{c[0]}</Link> : <span>{c[0]}</span>}<span className="text-gold mx-2">/</span></span> : <span key={i} className={image ? "text-white" : "text-muted"}>{c[0]}</span>)}

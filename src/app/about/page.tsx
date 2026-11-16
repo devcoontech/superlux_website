@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import Link from "next/link";
 import { ShieldCheck, Gem, Clock, Headphones, ArrowRight, Sun, Briefcase, Champagne, Check } from "@/components/icons";
 import { PageHero, CtaBanner } from "@/components/ui";
@@ -9,7 +10,7 @@ import { sectionImage } from "@/data/media";
 import { SERVICES } from "@/data/services";
 import { BRAND } from "@/data/brand";
 
-export const metadata: Metadata = { title: "About", description: `Established in ${BRAND.established}, Superluxe Chauffeurs combines a distinguished fleet with discreet, professional chauffeurs across London and the UK.` };
+export const metadata: Metadata = pageMeta({ title: "About", path: "/about", description: `Established in ${BRAND.established}, Superluxe Chauffeurs combines a distinguished fleet with discreet, professional chauffeurs across London and the UK.` });
 
 const audiences = [
   { icon: Sun, title: "Leisure", text: "Effortless travel for personal shopping, dining and exploring the city, at your own pace." },

@@ -7,8 +7,9 @@ import { Reveal } from "@/components/Reveal";
 import { SectionHead } from "@/components/SectionHead";
 import { FAQS, faqSlug } from "@/data/faqs";
 import { BRAND } from "@/data/brand";
+import { JsonLd, faqLd, pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "FAQ", description: "Answers to common questions about booking, vehicles, airport transfers, payments and changes with Superluxe Chauffeurs." };
+export const metadata: Metadata = pageMeta({ title: "FAQ", path: "/faq", image: "/assets/images/sections/faq-hero.webp", description: "Answers to common questions about booking, vehicles, airport transfers, payments and changes with Superluxe Chauffeurs." });
 
 const shortcuts = [
   { icon: CalendarCheck, title: "Ready to book?", text: "Choose your service and vehicle, then confirm your journey online.", label: "Start a booking", href: "/book" },
@@ -31,6 +32,7 @@ export default function FaqPage() {
   const cats = Object.keys(FAQS);
   return (
     <>
+      <JsonLd data={faqLd(Object.values(FAQS).flat())} />
       <PageHero title="FAQ" eyebrow="Help & Information" lead="Everything you need to know about booking and travelling with Superluxe, from choosing a vehicle to changing your plans." crumbs={[["Home", "/"], ["FAQ"]]} image="/assets/images/sections/faq-hero.webp" />
 
       <section className="py-16 lg:py-20 border-b border-line">
