@@ -4,7 +4,7 @@
  */
 export type AnalyticsEvent =
   | "page_view" | "quote_submitted" | "booking_started" | "booking_step_completed"
-  | "payment_completed" | "booking_completed" | "chat_started";
+  | "payment_completed" | "booking_completed" | "chat_started" | "chat_checkout";
 
 let consented = false;
 export const analyticsService = {

@@ -40,12 +40,17 @@ export type BookingView = {
 export const isHourly = (b: Pick<BookingState, "service">) => b.service === "hourly-hire";
 export const isReturn = (b: Pick<BookingState, "service" | "journeyType">) => b.journeyType === "return" && !isHourly(b);
 
+/** The stops as one line ("A → B"), for notes and summaries. */
+export const stopsText = (b: Pick<BookingState, "stopList">) => b.stopList.map((s) => s.text.trim()).filter(Boolean).join(" → ");
+
 /** The journey part of the wizard's state, as the API takes it. */
 export function journeyOf(b: BookingState) {
   const hourly = isHourly(b);
   return {
     service: b.service, vehicle: b.vehicle, journeyType: isReturn(b) ? "return" : "one_way",
-    pickup: b.pickup.trim(), dropoff: hourly ? null : b.dest.trim() || null, stops: b.stops.trim() || null,
+    pickup: b.pickup.trim(), dropoff: hourly ? null : b.dest.trim() || null, stops: stopsText(b) || null,
+    // Chosen stops are measured into the route (and its mileage); typed ones are passed on to staff in the text above.
+    stopPoints: hourly ? [] : b.stopList.flatMap((s) => (s.point && s.text.trim() ? [{ address: s.text.trim(), lat: s.point.lat, lng: s.point.lng }] : [])),
     pickupPoint: b.pickupPoint, dropoffPoint: hourly ? null : b.destPoint,
     pickupDetails: b.pickupDetails.trim() || null, dropoffDetails: hourly ? null : b.destDetails.trim() || null,
     date: b.date, time: b.time, returnDate: isReturn(b) ? b.returnDate : null, returnTime: isReturn(b) ? b.returnTime : null,

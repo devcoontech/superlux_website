@@ -17,15 +17,13 @@ placeholders never requires redesigning the site**.
 | Final CTA banner | ⬜ Styled dark banner (no dedicated image supplied) |
 | Official logo | ⬜ Placeholder SVG wordmark (clean extraction not possible from the raster) |
 
-In the self-contained **demo** (`superluxe-demo.html`) these real assets are embedded as
-data URIs. In the **Next.js repo** they live under `public/assets/`:
+The real assets live under `public/assets/`:
 `images/fleet/`, `images/services/`, `images/airports/`, `images/sections/`, `videos/`.
 Section/service/airport image paths are mapped in `src/data/media.ts`; vehicle images in
 `src/data/fleet.ts` (`VEH_IMAGE`).
 
 Both deliverables share the same structure:
 
-- **Demo site** (`superluxe-demo.html`) — single self-contained file; replace inline markers.
 - **Next.js repo** (`/superluxe`) — put real files under `public/assets/…` and update the component noted.
 
 ---
@@ -115,8 +113,7 @@ type) and a dedicated image slot keyed by vehicle `id`. Placeholders are labelle
 | 16 | Other Vehicle (POA) | *crest placeholder by design* | — |
 
 To add a missing one: drop `public/assets/images/fleet/<id>.webp` and add the id to
-`VEH_IMAGE` in `src/data/fleet.ts` (demo: add it to the `vehicles` map injected into
-`superluxe-demo.html`). The card switches from placeholder to photo automatically.
+`VEH_IMAGE` in `src/data/fleet.ts`. The card switches from placeholder to photo automatically.
 
 **Use the correct model for each card** (do not show an E-Class under an S-Class, etc.).
 Licensed or client-owned images only; no watermarks.

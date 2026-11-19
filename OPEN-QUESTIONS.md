@@ -66,7 +66,7 @@ a **clearly-labelled placeholder**. This is the list to resolve before launch. I
     manufacturers' trademarks, so confirm the client is happy to display them.
     On-page notices marked as demo, illustrative or placeholder were removed at the developer's request, so
     placeholder rates and capacities now appear as normal content. Replace them with real figures, and
-    connect the booking, payment and enquiry services, before launch (see DEMO-VS-CONNECTED.md).
+    connect the booking, payment and enquiry services, before launch.
     Colour logos come from worldvectorlogo.com, whose licence terms are unclear; replace with official files.
 17. **Privacy Policy & Terms & Conditions** — placeholder pages ready for client copy.
 
@@ -75,7 +75,7 @@ a **clearly-labelled placeholder**. This is the list to resolve before launch. I
 18. **Hero cinematic video** — ✅ supplied and integrated. (Optional: a lighter mobile-cut
     encode and a WebP/AV1 version for performance; see `ASSET-MAP.md`.)
 
-## Integrations (need keys/accounts — see DEMO-VS-CONNECTED.md)
+## Integrations (need keys/accounts)
 
 19. Stripe account · Google Maps API key + proxy · transactional email sending domain ·
     CRM (custom build **or** third-party route per spec §23) · AI assistant + approved

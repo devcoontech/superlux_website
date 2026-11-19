@@ -2,12 +2,12 @@
 import Link from "next/link";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, ArrowRight, ArrowUpDown, Briefcase, Check, CheckCircle, ChevronDown, ChevronLeft, Clock, Gem, Info, Lock, Luggage, MapPin, Minus, Pencil, Phone, Plane, Plus, Presentation, Route, Champagne, Users, type IconType } from "@/components/icons";
+import { AlertCircle, ArrowRight, ArrowUpDown, Briefcase, Check, CheckCircle, ChevronDown, ChevronLeft, Clock, Gem, Info, Lock, Luggage, MapPin, Minus, Pencil, Phone, Plane, Plus, Presentation, Route, Champagne, Users, X, type IconType } from "@/components/icons";
 import { useBooking, type BookingState } from "@/store/booking";
 import { VEHICLE_TYPES, type Vehicle } from "@/data/fleet";
 import { SERVICES } from "@/data/services";
 import { BRAND } from "@/data/brand";
-import { bookingService, isHourly, isReturn, type Quote } from "@/services/bookingService";
+import { bookingService, isHourly, isReturn, stopsText, type Quote } from "@/services/bookingService";
 import { enquiryService } from "@/services/enquiryService";
 import { analyticsService } from "@/services/analyticsService";
 import { EMAIL_REQUIRED } from "@/schemas/booking";
@@ -40,6 +40,7 @@ function journeyErrors(b: BookingState): Errors {
   else if (!b.pickupPoint && !b.addressSearchDown) e.pickup = "Please choose your pick-up address from the suggestions, so that your chauffeur has the exact location.";
   if (!isHourly(b) && !b.dest.trim()) e.dest = "Please enter your drop-off location.";
   else if (!isHourly(b) && !b.destPoint && !b.addressSearchDown) e.dest = "Please choose your drop-off address from the suggestions.";
+  if (!isHourly(b) && !b.addressSearchDown && b.stopList.some((s) => s.text.trim() && !s.point)) e.stops = "Please choose each stop from the suggestions, so that it is included in your route and mileage.";
   if (!b.date || !b.time) e.when = "Please choose a date and pick-up time.";
   if (isReturn(b)) {
     if (!b.returnDate || !b.returnTime) e.ret = "Please choose your return date and time.";
@@ -89,7 +90,7 @@ const useQuote = () => useContext(QuoteCtx);
 function useLiveQuote(b: BookingState, v?: Vehicle): QuoteState {
   const [state, setState] = useState<Omit<QuoteState, "refresh">>({ quote: null, loading: false, error: null });
   const ready = !!v && !v.poa && Object.keys(journeyErrors(b)).length === 0;
-  const key = ready ? JSON.stringify([b.vehicle, b.service, b.journeyType, b.pickup, b.dest, b.pickupPoint, b.destPoint, b.date, b.time, b.returnDate, b.returnTime, b.duration, b.extras, b.pax, b.lgBags, b.smBags]) : "";
+  const key = ready ? JSON.stringify([b.vehicle, b.service, b.journeyType, b.pickup, b.dest, b.pickupPoint, b.destPoint, b.stopList, b.date, b.time, b.returnDate, b.returnTime, b.duration, b.extras, b.pax, b.lgBags, b.smBags]) : "";
   const seq = useRef(0);
   const run = async (): Promise<Priced> => {
     const n = ++seq.current;
@@ -224,7 +225,7 @@ function Panel({ b }: { b: BookingState }) {
           kind: "quote", name: b.name, email: b.email, phone: b.phone, service, vehicleLabel: "Other vehicle (price on application)",
           pickup: b.pickup, dest: isHourly(b) ? undefined : b.dest, date: b.date, time: b.time, pax: b.pax, luggage: b.lgBags + b.smBags,
           notes: [b.special && `Vehicle and requests: ${b.special}`, isReturn(b) && `Return: ${b.returnDate} at ${b.returnTime}`, isHourly(b) && `${b.duration} hours`,
-            b.stops && `Stops: ${b.stops}`, b.flight && `Flight ${b.flight} ${b.terminal}`, b.company && `Company: ${b.company}`, b.notes].filter(Boolean).join("\n"),
+            stopsText(b) && `Stops: ${stopsText(b)}`, b.flight && `Flight ${b.flight} ${b.terminal}`, b.company && `Company: ${b.company}`, b.notes].filter(Boolean).join("\n"),
           consent: true,
         });
         analyticsService.track("quote_submitted");
@@ -291,7 +292,6 @@ function useServiceList() {
 }
 
 function StepJourney({ b, e }: { b: BookingState; e: Errors }) {
-  const [showStops, setShowStops] = useState(!!b.stops);
   const hourly = isHourly(b); const airport = b.service === "airport-transfers";
   const { getVehicle, services, airports } = useCatalogue();
   const list = useServiceList();
@@ -343,9 +343,19 @@ function StepJourney({ b, e }: { b: BookingState; e: Errors }) {
               <input className={`${input} mt-2`} placeholder="Building name, flat number or drop-off instructions (optional)" maxLength={300} value={b.destDetails} onChange={(x) => b.set({ destDetails: x.target.value })} />
             </Field>
           )}
-          {showStops
-            ? <Field label="Stops on the way"><input className={input} placeholder="List any stops, in order" value={b.stops} onChange={(x) => b.set({ stops: x.target.value })} /></Field>
-            : <button type="button" onClick={() => setShowStops(true)} className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-white hover:text-gold"><Plus size={15} className="text-gold" /> Add a stop</button>}
+          {b.stopList.map((s, i) => {
+            const put = (patch: Partial<typeof s> | null) => b.set({ stopList: patch ? b.stopList.map((x, j) => (j === i ? { ...x, ...patch } : x)) : b.stopList.filter((_, j) => j !== i) });
+            return (
+              <Field key={i} label={`Stop ${i + 1}${hourly ? "" : " (added to your route and mileage)"}`} error={i === 0 ? e.stops : undefined}>
+                <div className="flex items-start gap-2">
+                  <div className="flex-1 min-w-0"><AddressField className={input} airports={airports} placeholder="Start typing the address of the stop" value={s.text} point={s.point} invalid={!!e.stops && !!s.text.trim() && !s.point}
+                    onChange={(text, point) => put({ text, point })} onSearchDown={(d) => b.set({ addressSearchDown: d })} /></div>
+                  <button type="button" aria-label={`Remove stop ${i + 1}`} onClick={() => put(null)} className="h-12 w-12 shrink-0 flex items-center justify-center rounded-lg border border-white/15 text-white hover:text-gold hover:border-gold"><X size={16} /></button>
+                </div>
+              </Field>
+            );
+          })}
+          {b.stopList.length < 5 && <button type="button" onClick={() => b.set({ stopList: [...b.stopList, { text: "", point: null }] })} className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-white hover:text-gold"><Plus size={15} className="text-gold" /> Add a stop</button>}
           {hourly && <div><span className="field-label block mb-2">Hours required</span><Counter label="Hours required" value={b.duration} min={minHours} max={24} onChange={(n) => b.set({ duration: n })} /></div>}
           {airport && <div className="grid sm:grid-cols-2 gap-3"><Field label="Flight number"><input className={input} placeholder="e.g. BA117" value={b.flight} onChange={(x) => b.set({ flight: x.target.value })} /></Field><Field label="Terminal"><input className={input} placeholder="e.g. Terminal 5" value={b.terminal} onChange={(x) => b.set({ terminal: x.target.value })} /></Field></div>}
         </div>
@@ -457,12 +467,12 @@ function PriceRows({ quote }: { quote: Quote }) {
   );
 }
 
-function priceNote(b: BookingState, q: Quote) {
+function priceNote(b: BookingState, q: Quote, scope: "booking" | "journey" = "booking") {
   const parts: string[] = [];
   if (isHourly(b)) parts.push(`Based on ${b.duration} hours of hire.`);
   else {
     const miles = q.legs[0]?.routeMiles;
-    parts.push(miles != null ? `Based on a route of about ${Math.round(miles)} miles${isReturn(b) ? " each way" : ""}, with ${q.includedMiles} miles included per journey.` : "We'll confirm the mileage for your route.");
+    parts.push(miles != null ? `Based on a route of about ${Math.round(miles)} miles${isReturn(b) ? " each way" : ""}, with ${q.includedMiles} miles included ${!isReturn(b) ? "per booking" : scope === "journey" ? "per journey" : "across both journeys"}.` : "We'll confirm the mileage for your route.");
   }
   if (q.paymentMode === "deposit" && q.depositDuePence < q.totalPence) parts.push(`A deposit of ${pence(q.depositDuePence)} secures the booking once confirmed.`);
   parts.push("Your final price is confirmed by our team.");
@@ -470,7 +480,7 @@ function priceNote(b: BookingState, q: Quote) {
 }
 
 function StepExtras({ b }: { b: BookingState }) {
-  const { getVehicle, extras } = useCatalogue();
+  const { getVehicle, extras, config } = useCatalogue();
   const q = useQuote();
   const v = getVehicle(b.vehicle);
   const quote = needsQuote(b, v);
@@ -501,7 +511,7 @@ function StepExtras({ b }: { b: BookingState }) {
                 {!q.quote.available && <p className="flex items-start gap-2.5 rounded-lg border border-[#e0a53a]/40 p-4 text-[14.5px] text-[#ecd9b4] mb-3"><Info size={18} className="shrink-0 mt-0.5" /><span>{q.quote.legs.find((l) => !l.available)?.unavailableReason ?? "This vehicle is no longer free at that time."} Please choose another time, or send your request and our team will look for an alternative.</span></p>}
                 {quote && <p className="flex items-start gap-2.5 rounded-lg border border-gold/40 p-4 text-[14.5px] text-white mb-3"><Info size={18} className="text-gold shrink-0 mt-0.5" /><span>Our team needs to confirm availability for this booking. We&apos;ll confirm your price, and no payment is needed yet.</span></p>}
                 <PriceRows quote={q.quote} />
-                <p className="text-muted text-[13px] mt-3">{priceNote(b, q.quote)}</p>
+                <p className="text-muted text-[13px] mt-3">{priceNote(b, q.quote, config?.pricing.mileageAllowanceScope)}</p>
               </>
             : q.error
               ? <p role="alert" className="flex items-start gap-2.5 rounded-lg border border-[#ff8a85]/40 p-4 text-[14.5px] text-[#ffb3ae]"><AlertCircle size={18} className="shrink-0 mt-0.5" /><span>{q.error}</span></p>
@@ -568,7 +578,7 @@ function StepReview({ b, e }: { b: BookingState; e: Errors }) {
         <ReviewBlock title="Journey" step={2} b={b}>
           <p className="font-semibold">{service}</p>
           <p>{b.pickup}{b.pickupDetails && <span className="text-muted"> ({b.pickupDetails})</span>}{!isHourly(b) && <> → {b.dest}{b.destDetails && <span className="text-muted"> ({b.destDetails})</span>}</>}</p>
-          {b.stops && <p className="text-muted">Stops: {b.stops}</p>}
+          {stopsText(b) && <p className="text-muted">Stops: {stopsText(b)}</p>}
           <p>{niceDate(b.date)} at {b.time}{isHourly(b) && ` · ${b.duration} hours`}</p>
           {isReturn(b) && <p>Return: {niceDate(b.returnDate)} at {b.returnTime}</p>}
           {b.flight && <p className="text-muted">Flight {b.flight}{b.terminal && ` · ${b.terminal}`}</p>}

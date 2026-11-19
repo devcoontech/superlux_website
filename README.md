@@ -8,18 +8,17 @@ engine, and integration-ready service abstractions.
 > clickable manufacturer brand scroller, and an interactive booking calendar with time slots
 > and an unavailable-slot enquiry flow. Full details in **`CHANGELOG.md`**.
 
-This package contains **two deliverables**:
+This package is the website:
 
 | # | Deliverable | What it is | Where |
 |---|---|---|---|
-| 1 | **Demo site** | One self-contained `superluxe-demo.html` — no build step, opens in any browser, ideal for the client design review. The fully-interactive reference. | ./superluxe-demo.html` |
-| 2 | **Next.js repo** | This folder — App Router + TypeScript + Tailwind, server-rendered for SEO, mirroring the demo with a clean, maintainable architecture. | `./` |
+| 1 | **Next.js repo** | This folder — App Router + TypeScript + Tailwind, server-rendered for SEO, with a clean, maintainable architecture. | `./` |
 
 > **Connected:** the fleet, services, extras, availability, pricing, booking requests,
 > enquiries, booking lookup and payment links all run on the Superluxe booking API
 > (`../backend`), managed from the admin dashboard (`../dashboard`). Set `NEXT_PUBLIC_API_URL`
-> (see `.env.example`). The chatbot and analytics are still demo layers. See
-> `DEMO-VS-CONNECTED.md`, and `OPEN-QUESTIONS.md` for the client confirmations still needed.
+> (see `.env.example`). The chat assistant runs on the API (Anthropic or OpenAI, set in the dashboard); analytics is
+> consent-gated with no provider connected yet. See `OPEN-QUESTIONS.md` for the client confirmations still needed.
 
 ---
 
@@ -76,7 +75,7 @@ Each is a typed module with a **mock implementation** and `TODO`s marking the re
 integration point. Swap the body, keep the interface — the UI already consumes them.
 
 `pricingService` · `availabilityService` · `bookingService` · `paymentService` ·
-`mapsService` · `enquiryService` · `notificationService` · `chatService` · `analyticsService`
+`enquiryService` · `notificationService` · `chatService` · `analyticsService`
 
 ### Pricing
 
@@ -110,7 +109,7 @@ auto-price is labelled "illustrative" until the real pricing API is connected.
 - ✅ Responsive desktop → small mobile; keyboard-accessible, visible focus, labelled fields,
   `prefers-reduced-motion`.
 
-See `DEMO-VS-CONNECTED.md` for the demo-vs-live boundary and `OPEN-QUESTIONS.md` for the
+See `OPEN-QUESTIONS.md` for the
 client decisions required.
 
 ---

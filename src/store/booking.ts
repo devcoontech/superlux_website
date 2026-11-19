@@ -6,7 +6,9 @@ import type { BookingView } from "@/services/bookingService";
 export interface BookingState {
   step: number;
   service: string; journeyType: string;
-  pickup: string; pickupPc: string; dest: string; destPc: string; stops: string;
+  pickup: string; pickupPc: string; dest: string; destPc: string;
+  /** Stops on the way, in order, each chosen from the address search (point null while typing). */
+  stopList: { text: string; point: { lat: number; lng: number } | null }[];
   /** The exact point of the address or airport chosen from the suggestions (null while typing). */
   pickupPoint: { lat: number; lng: number } | null; destPoint: { lat: number; lng: number } | null;
   /** Building name, flat number or instructions for the chauffeur. */
@@ -33,7 +35,7 @@ export interface BookingState {
 
 const initial = {
   step: 1, service: "", journeyType: "one-way",
-  pickup: "", pickupPc: "", dest: "", destPc: "", stops: "",
+  pickup: "", pickupPc: "", dest: "", destPc: "", stopList: [] as BookingState["stopList"],
   pickupPoint: null as { lat: number; lng: number } | null, destPoint: null as { lat: number; lng: number } | null,
   pickupDetails: "", destDetails: "", addressSearchDown: false, termsAccepted: false,
   date: "", time: "", slotState: "", duration: 2, returnDate: "", returnTime: "",
@@ -52,8 +54,8 @@ export const useBooking = create<BookingState>()(
       set: (patch) => set(patch),
       reset: () => set(initial),
     }),
-    // Version 3: exact addresses and Terms & Conditions acceptance; an older saved session starts afresh.
-    { name: "slx_booking", version: 3, migrate: () => ({ ...initial }) as unknown as BookingState, storage: createJSONStorage(() => sessionStorage) }
+    // Version 4: stops chosen from the address search; an older saved session starts afresh.
+    { name: "slx_booking", version: 4, migrate: () => ({ ...initial }) as unknown as BookingState, storage: createJSONStorage(() => sessionStorage) }
 
   )
 );
