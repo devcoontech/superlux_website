@@ -22,6 +22,8 @@ export type ApiExtra = { id: string; name: string; detail: string | null; priceP
 export type PublicConfig = {
   company: { name: string; supportPhone: string | null; supportEmail: string | null; address: string | null };
   branding?: { wordmarkMain: string; wordmarkAccent: string; tagline: string; logoUrl: string | null };
+  /** Category photos uploaded in Dashboard > Settings; null = the standard photo. */
+  categoryImages?: Partial<Record<string, string | null>>;
   booking: { timezone: string; openHour: number; closeHour: number; minLeadHours: number; requireApproval: boolean; cancellationFreeHours: number; today: string; slotIntervalMinutes?: number };
   pricing: { includedMiles: number; excessMilePence: number; transferMinHours: number; mileageAllowanceScope?: "booking" | "journey"; showHourlyRates?: boolean };
   waiting?: { graceMinutes: number; blockMinutes: number; blockRateBp: number };

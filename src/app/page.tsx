@@ -3,7 +3,7 @@ import Link from "next/link";
 import { pageMeta } from "@/lib/seo";
 import { ArrowRight, Gem, ShieldCheck, Zap, Headphones } from "@/components/icons";
 import { VEHICLE_TYPES, vehImage, vehiclesOfType } from "@/data/fleet";
-import { getFleet } from "@/lib/catalogue";
+import { getConfig, getFleet } from "@/lib/catalogue";
 import { HeroSearch } from "@/components/HeroSearch";
 import { Carousel } from "@/components/Carousel";
 import { ServiceCard } from "@/components/ServiceCard";
@@ -29,7 +29,7 @@ export const metadata: Metadata = pageMeta({
 const trust = [[Gem, "Premium Fleet", "World-class vehicles"], [ShieldCheck, "Trusted Service", "Professional chauffeurs"], [Zap, "Flexible Hire", "Hourly, daily & more"], [Headphones, "Dedicated Support", "Here when you need us"]] as const;
 
 export default async function Home() {
-  const [FLEET, AIRPORTS] = await Promise.all([getFleet(), loadAirports()]);
+  const [FLEET, AIRPORTS, CONFIG] = await Promise.all([getFleet(), loadAirports(), getConfig()]);
   const byPhoto = [...FLEET].sort((a, b) => (vehImage(b) ? 1 : 0) - (vehImage(a) ? 1 : 0));
   return (
     <>
@@ -87,7 +87,7 @@ export default async function Home() {
             {VEHICLE_TYPES.map((t) => (
               <Reveal key={t.id} className="h-full">
                 <Link href={`/fleet?type=${t.id}`} className="group h-full flex flex-col overflow-hidden rounded-lg bg-bg border border-line hover:border-gold/40 transition-colors">
-                  <div className="aspect-[4/3] overflow-hidden"><img src={t.image} alt={`${t.name} in the Superluxe fleet`} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.04]" /></div>
+                  <div className="aspect-[4/3] overflow-hidden"><img src={CONFIG?.categoryImages?.[t.id] || t.image} alt={`${t.name} in the Superluxe fleet`} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.04]" /></div>
                   <div className="flex items-start justify-between gap-3 p-4 lg:p-5 flex-1">
                     <div className="min-w-0">
                       <h3 className="h-serif text-[19px] lg:text-[22px] leading-snug">{t.name}</h3>
