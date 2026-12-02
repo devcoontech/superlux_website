@@ -42,7 +42,7 @@ const journey = [
 export default function AboutPage() {
   return (
     <>
-      <PageHero title="About Superluxe" eyebrow="Our Story" lead="Quiet luxury, uncompromising service. A chauffeur experience built around you." crumbs={[["Home", "/"], ["About"]]} image="/assets/images/sections/about-hero.webp" />
+      <PageHero title="About Superluxe" eyebrow="Our Story" lead="Quiet luxury, uncompromising service. A chauffeur experience built around you." crumbs={[["Home", "/"], ["About"]]} image="/assets/images/sections/about-hero.webp" tall />
 
       <section className="py-20 lg:py-28">
         <div className="container-x grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
@@ -72,7 +72,7 @@ export default function AboutPage() {
       <section className="py-20 lg:py-28">
         <div className="container-x">
           <SectionHead eyebrow="Who We Serve" title="Established to cater to the discerning" sub="We are positioned to look after every kind of client and every kind of journey." />
-          <div className="grid md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-[520px] mx-auto md:max-w-none">
             {audiences.map(({ icon: Icon, title, text }) => (
               <Reveal key={title}><div className="card p-8 h-full border-t-2 border-t-gold"><Icon className="text-gold mb-5" size={30} /><h3 className="h-serif text-2xl mb-3">{title}</h3><p className="text-muted text-[15px]">{text}</p></div></Reveal>
             ))}
@@ -97,7 +97,7 @@ export default function AboutPage() {
       <section className="py-20 lg:py-28">
         <div className="container-x">
           <SectionHead eyebrow="What We Value" title="The Superluxe standard" />
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="card-grid-4">
             {values.map(({ icon: Icon, title, text }) => (
               <Reveal key={title}><div className="card p-8 h-full"><Icon className="text-gold mb-5" size={30} /><h3 className="h-serif text-2xl mb-2">{title}</h3><p className="text-muted text-[15px]">{text}</p></div></Reveal>
             ))}

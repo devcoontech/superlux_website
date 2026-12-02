@@ -83,7 +83,7 @@ export default async function Home() {
       <section className="section bg-bg-2">
         <div className="container-x">
           <SectionHead eyebrow="Choose Your Class" title="Travel your way" sub="From discreet executive saloons to group travel, start with the class of car that suits your journey." />
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
+          <div className="card-grid-4">
             {VEHICLE_TYPES.map((t) => (
               <Reveal key={t.id} className="h-full">
                 <Link href={`/fleet?type=${t.id}`} className="group h-full flex flex-col overflow-hidden rounded-lg bg-bg border border-line hover:border-gold/40 transition-colors">
@@ -117,7 +117,7 @@ export default async function Home() {
       <section className="section">
         <div className="container-x">
           <SectionHead eyebrow="Our Luxury Fleet" title="A fleet of excellence" sub="From executive saloons to the most prestigious marques." />
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">{byPhoto.slice(0, 6).map((v) => <Reveal key={v.id} className="h-full"><VehicleCard v={v} quickView /></Reveal>)}</div>
+          <div className="card-grid">{byPhoto.slice(0, 6).map((v) => <Reveal key={v.id} className="h-full"><VehicleCard v={v} quickView /></Reveal>)}</div>
           <div className="text-center mt-12"><Link href="/fleet" className="btn btn-outline">View Full Fleet <ArrowRight size={15} /></Link></div>
         </div>
       </section>

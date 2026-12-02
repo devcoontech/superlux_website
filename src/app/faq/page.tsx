@@ -33,10 +33,10 @@ export default function FaqPage() {
   return (
     <>
       <JsonLd data={faqLd(Object.values(FAQS).flat())} />
-      <PageHero title="FAQ" eyebrow="Help & Information" lead="Everything you need to know about booking and travelling with Superluxe, from choosing a vehicle to changing your plans." crumbs={[["Home", "/"], ["FAQ"]]} image="/assets/images/sections/faq-hero.webp" />
+      <PageHero title="FAQ" eyebrow="Help & Information" lead="Everything you need to know about booking and travelling with Superluxe, from choosing a vehicle to changing your plans." crumbs={[["Home", "/"], ["FAQ"]]} image="/assets/images/sections/faq-hero.webp" tall />
 
       <section className="py-16 lg:py-20 border-b border-line">
-        <div className="container-x grid md:grid-cols-3 gap-6">
+        <div className="container-x grid grid-cols-1 md:grid-cols-3 gap-6">
           {shortcuts.map(({ icon: Icon, title, text, label, href }) => (
             <Reveal key={title}>
               <Link href={href} className="card p-7 h-full flex flex-col hover:border-gold/40 transition-colors">

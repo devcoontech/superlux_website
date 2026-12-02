@@ -56,7 +56,7 @@ export function Carousel({ children, label, autoPlay = false, interval = 4000 }:
       <div className="relative">
         <button type="button" aria-label={`Previous: ${label}`} onClick={() => move(-1)} className={`${arrow} left-1 lg:-left-[50px]`}><ChevronLeft size={20} /></button>
         <div ref={track} onScroll={measure} className="flex gap-6 overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={label}>
-          {Children.map(children, (child) => <div className="snap-start shrink-0 w-[86%] sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)]">{child}</div>)}
+          {Children.map(children, (child) => <div className="snap-start shrink-0 w-full md:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)]">{child}</div>)}
         </div>
         <button type="button" aria-label={`Next: ${label}`} onClick={() => move(1)} className={`${arrow} right-1 lg:-right-[50px]`}><ChevronRight size={20} /></button>
       </div>

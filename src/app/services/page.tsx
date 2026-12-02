@@ -13,7 +13,7 @@ export default function ServicesIndex() {
     <>
       <PageHero title="Our Services" eyebrow="Chauffeur-driven, every occasion" lead="From airport transfers to weddings and corporate accounts." crumbs={[["Home", "/"], ["Services"]]} image="/assets/images/services/corporate.webp" />
       <section className="py-20 lg:py-28"><div className="container-x">
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="card-grid">
           {all.map((s) => <Reveal key={s.id} className="h-full"><ServiceCard s={s} /></Reveal>)}
         </div>
       </div></section>

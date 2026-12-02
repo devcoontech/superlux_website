@@ -41,7 +41,7 @@ export default async function FleetPage({ searchParams }: { searchParams?: Fleet
         <FleetFilters query={{ brand: activeBrand?.slug, type: activeType?.id, pax: q.pax, sort: q.sort, search: q.search }} count={sorted.length} brands={brands} />
 
         {sorted.length > 0
-          ? <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">{sorted.map((v) => <Reveal key={v.id}><VehicleCard v={v} /></Reveal>)}</div>
+          ? <div className="card-grid">{sorted.map((v) => <Reveal key={v.id}><VehicleCard v={v} /></Reveal>)}</div>
           : <p className="text-muted text-center py-10">No vehicles match these filters. Try changing them, or <Link href="/contact" className="text-gold">ask us</Link> and we&apos;ll look to source one.</p>}
       </div></section>
       <CtaBanner />

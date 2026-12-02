@@ -41,10 +41,10 @@ const quickQuestions = ["Bookings", "Changes & cancellations", "Vehicles"].map((
 export default function ContactPage() {
   return (
     <>
-      <PageHero title="Contact & Quote" eyebrow="Get in touch" lead="Request a quotation or ask us anything. We'll respond promptly." crumbs={[["Home", "/"], ["Contact"]]} image="/assets/images/sections/contact-hero.webp" />
+      <PageHero title="Contact & Quote" eyebrow="Get in touch" lead="Request a quotation or ask us anything. We'll respond promptly." crumbs={[["Home", "/"], ["Contact"]]} image="/assets/images/sections/contact-hero.webp" tall />
 
       <section className="py-16 lg:py-20 border-b border-line">
-        <div className="container-x grid md:grid-cols-3 gap-6">
+        <div className="container-x grid grid-cols-1 md:grid-cols-3 gap-6">
           {methods.map(({ icon: Icon, title, text, value, href, external }) => (
             <Reveal key={title}>
               <a href={href} {...(external ? { target: "_blank", rel: "noreferrer" } : {})} className="card p-7 h-full flex flex-col hover:border-gold/40 transition-colors">
@@ -93,7 +93,7 @@ export default function ContactPage() {
       <section className="py-20 lg:py-28 bg-bg-2">
         <div className="container-x">
           <SectionHead eyebrow="How We Can Help" title="Tell us what you're planning" sub="Whatever your occasion, these details help us give you the right answer quickly." />
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="card-grid">
             {enquiryTypes.map((t) => (
               <Reveal key={t.title}>
                 <div className="card !bg-bg-3 p-7 h-full">

@@ -48,7 +48,7 @@ export function FeatureGrid({ features, cta }: { features: [IconType, string, st
   return (
     <section className="py-16 lg:py-20">
       <div className="container-x">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
+        <div className="card-grid-4">
           {features.map(([Icon, name, text]) => (
             <Reveal key={name}>
               <div className="card !rounded-lg h-full p-5 lg:p-6">
@@ -98,7 +98,7 @@ export function StandardsSection() {
     <section className="py-20 lg:py-28 bg-bg-2">
       <div className="container-x">
         <SectionHead eyebrow="Our Standards" title="Vehicle condition and care" />
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="card-grid-4">
           {STANDARDS.map((s, i) => {
             const Icon = STANDARD_ICONS[i];
             return <Reveal key={s.title}><div className="card !bg-bg-3 !rounded-lg h-full p-7"><Icon size={26} className="text-gold mb-4" /><h3 className="h-serif text-xl mb-2">{s.title}</h3><p className="text-muted text-[15px]">{s.text}</p></div></Reveal>;
