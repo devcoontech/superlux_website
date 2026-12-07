@@ -8,6 +8,7 @@ import { CookieBanner } from "@/components/CookieBanner";
 import { VehicleModal } from "@/components/VehicleModal";
 import { BRAND } from "@/data/brand";
 import { FleetProvider } from "@/components/FleetProvider";
+import { SiteLoader, SiteLoaderMarkup } from "@/components/SiteLoader";
 import { getAirports, getConfig, getExtras, getFleetWithPoa, getServices, getTerms } from "@/lib/catalogue";
 
 // Fonts are self-hosted by next/font (no request to Google, no layout shift while they load). They set the
@@ -37,7 +38,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en-GB" className={`${serif.variable} ${sans.variable}`}>
       <body className="font-sans antialiased">
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }} />
+        <SiteLoaderMarkup />
+        <SiteLoader />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd).replace(/</g, "\\u003c") }} />
         <FleetProvider value={{ fleet, services, extras, config, airports, terms }}>
           <Nav />
           <main id="main">{children}</main>

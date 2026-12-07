@@ -16,15 +16,15 @@ import { BookingStepsSection, DetailHero, FaqSection, FeatureGrid, FleetCarousel
 // Pages for the fleet as it is at build time; vehicles added later in the dashboard are rendered on first visit.
 export async function generateStaticParams() { return (await getFleetWithPoa()).map((v) => ({ id: v.id })); }
 export const revalidate = 60;
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
-  const v = findVehicle(await getFleetWithPoa(), params.id);
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const v = findVehicle(await getFleetWithPoa(), (await params).id);
   if (!v) return { title: "Vehicle" };
   return pageMeta({ title: v.poa ? v.name : `${v.name} Chauffeur Hire London`, description: v.desc, path: `/fleet/${v.id}`, image: vehImage(v) });
 }
 
-export default async function VehicleDetail({ params }: { params: { id: string } }) {
+export default async function VehicleDetail({ params }: { params: Promise<{ id: string }> }) {
   const FLEET = await getFleetWithPoa();
-  const v = findVehicle(FLEET, params.id);
+  const v = findVehicle(FLEET, (await params).id);
   if (!v) notFound();
   const image = vehImage(v) || sectionImage("about")!;
 

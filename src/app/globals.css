@@ -104,3 +104,21 @@ a{color:inherit;text-decoration:none}
 .vm-close{position:absolute;top:14px;right:14px;z-index:3;width:40px;height:40px;border-radius:50%;background:rgba(8,8,8,.55);border:1px solid var(--line);color:#fff;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
 .vm-close:hover{border-color:var(--gold);color:var(--gold)}
 @media(max-width:760px){.veh-modal{padding:0}.veh-modal-card{grid-template-columns:1fr;max-height:100svh;height:100%;width:100%;border-radius:0;border-top:0}.vm-media{min-height:230px}}
+
+/* Full-screen loader (components/SiteLoader.tsx): gold ring rotating around the monogram, wordmark below. */
+#site-loader{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+  background:radial-gradient(90% 70% at 50% 40%,#141414,var(--bg) 70%);transition:opacity .5s ease,visibility .5s ease}
+#site-loader.is-done{opacity:0;visibility:hidden;pointer-events:none}
+.slx-skip-loader #site-loader{display:none}
+.site-loader__ring{position:relative;width:clamp(76px,14vw,104px);aspect-ratio:1;display:flex;align-items:center;justify-content:center}
+.site-loader__ring::before,.site-loader__ring::after{content:"";position:absolute;inset:0;border-radius:50%}
+.site-loader__ring::before{border:2px solid rgba(255,215,0,.12)}
+.site-loader__ring::after{border:2px solid transparent;border-top-color:var(--gold);border-right-color:rgba(255,215,0,.45);animation:slxSpin 1s cubic-bezier(.55,.15,.45,.85) infinite}
+.site-loader__mark{font-family:var(--font-serif),Georgia,serif;font-weight:800;font-size:clamp(22px,4vw,30px);color:#fff;letter-spacing:-.02em}
+.site-loader__mark i{font-weight:500;color:var(--gold)}
+.site-loader__word{font-family:var(--font-serif),Georgia,serif;font-weight:800;font-size:clamp(18px,3.4vw,24px);letter-spacing:.06em;color:#fff}
+.site-loader__word i{font-weight:500}
+.site-loader__slow{font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-2);opacity:0;transition:opacity .4s ease;min-height:1em}
+#site-loader.is-slow .site-loader__slow{opacity:1}
+@keyframes slxSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.site-loader__ring::after{animation-duration:2.4s}#site-loader{transition:none}}

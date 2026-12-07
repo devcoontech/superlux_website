@@ -1,4 +1,5 @@
 import { getAirports, type ApiAirport } from "@/lib/catalogue";
+import { airportImage } from "@/data/media";
 
 /**
  * An airport as the website's pages show it. The list, codes, content and photos are managed in Dashboard >
@@ -11,7 +12,7 @@ export interface Airport {
 
 export const toAirport = (a: ApiAirport): Airport => ({
   id: a.slug, name: a.name, fullName: /(RAF|Airport|Aerodrome|Airfield)/i.test(a.name) ? a.name : `${a.name} Airport`, code: a.code, kind: a.kind, terminals: a.terminals ?? "", distance: a.distance ?? "", location: a.location ?? "",
-  blurb: a.blurb ?? "", about: a.about ?? "", tip: a.tip ?? "", image: a.imageUrl,
+  blurb: a.blurb ?? "", about: a.about ?? "", tip: a.tip ?? "", image: a.imageUrl || airportImage(a.slug),
 });
 
 export const loadAirports = async () => (await getAirports()).map(toAirport);

@@ -12,8 +12,8 @@ import { Reveal } from "@/components/Reveal";
 // Filtered and sorted views (?brand=, ?type=...) all point search engines at the full fleet page.
 export const metadata: Metadata = pageMeta({ title: "Our Fleet", path: "/fleet", image: "/assets/images/fleet/rolls-royce-phantom.webp", description: "The finest marques, chauffeur-driven — executive, luxury and ultra-luxury vehicles." });
 
-export default async function FleetPage({ searchParams }: { searchParams?: FleetQuery }) {
-  const q = searchParams || {};
+export default async function FleetPage({ searchParams }: { searchParams: Promise<FleetQuery> }) {
+  const q = (await searchParams) || {};
   const fleet = await getFleetWithPoa();
   const brands = manufacturers(fleet);
   const activeBrand = brands.find((m) => m.slug === q.brand);

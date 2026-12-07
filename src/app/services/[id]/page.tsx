@@ -9,15 +9,15 @@ import { CtaBanner } from "@/components/ui";
 import { BookingStepsSection, DetailHero, FaqSection, FeatureGrid, FleetCarouselSection, SplitSection, StandardsSection } from "@/components/DetailSections";
 
 export function generateStaticParams() { return [...SERVICES.map((s) => ({ id: s.id })), ...Object.keys(EXTRA_SERVICE_PAGES).map((id) => ({ id }))]; }
-export function generateMetadata({ params }: { params: { id: string } }): Metadata {
-  const s = getService(params.id);
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const s = getService((await params).id);
   return s ? pageMeta({ title: s.name, description: s.blurb, path: `/services/${s.id}`, image: serviceImage(s.id) }) : { title: "Service" };
 }
 
 const HIGHLIGHT_ICONS: IconType[] = [Star, Medal, MapPin, ShieldCheck];
 
-export default function ServiceDetail({ params }: { params: { id: string } }) {
-  const s = getService(params.id);
+export default async function ServiceDetail({ params }: { params: Promise<{ id: string }> }) {
+  const s = getService((await params).id);
   const d = s && SERVICE_DETAILS[s.id];
   if (!s || !d) notFound();
   const image = serviceImage(s.id) || sectionImage("about")!;

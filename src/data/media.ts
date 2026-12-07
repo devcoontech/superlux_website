@@ -9,11 +9,14 @@ export const SERVICE_IMAGE: Record<string, string> = {
   "roadshows": "/assets/images/services/roadshows.webp",
 };
 export const AIRPORT_IMAGE: Record<string, string> = {
-  "heathrow": "/assets/images/airports/airport-1.webp",
-  "gatwick": "/assets/images/airports/airport-2.webp",
-  "stansted": "/assets/images/airports/airport-4.webp",
-  "luton": "/assets/images/airports/airport-3.webp",
-  "london-city": "/assets/images/airports/airport-5.webp",
+  "heathrow": "/assets/images/airports/heathrow.webp",
+  "gatwick": "/assets/images/airports/gatwick.webp",
+  "stansted": "/assets/images/airports/stansted.webp",
+  "luton": "/assets/images/airports/luton.webp",
+  "london-city": "/assets/images/airports/london-city.webp",
+  "farnborough": "/assets/images/airports/farnborough.webp",
+  "biggin-hill": "/assets/images/airports/biggin-hill.webp",
+  "raf-northolt": "/assets/images/airports/raf-northolt.webp",
 };
 export const SECTION_IMAGE: Record<string, string> = {
   about: "/assets/images/sections/about.webp",

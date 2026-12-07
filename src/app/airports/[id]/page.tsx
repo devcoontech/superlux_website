@@ -13,17 +13,17 @@ import { SectionHead } from "@/components/SectionHead";
 // Airports added later in the dashboard are rendered on first visit; changes show within a minute.
 export async function generateStaticParams() { return (await loadAirports()).map((a) => ({ id: a.id })); }
 export const revalidate = 60;
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
-  const a = getAirport(await loadAirports(), params.id);
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const a = getAirport(await loadAirports(), (await params).id);
   if (!a) return { title: "Airport Transfers" };
   return pageMeta({ title: `${a.fullName} Chauffeur Transfers`, description: `Private chauffeur transfers to and from ${a.fullName} (${a.code}) with Superluxe Chauffeurs.`, path: `/airports/${a.id}`, image: a.image });
 }
 
 const BOOK_HREF = "/book?service=airport-transfers";
 
-export default async function AirportDetail({ params }: { params: { id: string } }) {
+export default async function AirportDetail({ params }: { params: Promise<{ id: string }> }) {
   const AIRPORTS = await loadAirports();
-  const a = getAirport(AIRPORTS, params.id);
+  const a = getAirport(AIRPORTS, (await params).id);
   if (!a) notFound();
   const image = a.image || sectionImage("about")!;
   const features: [IconType, string, string][] = [

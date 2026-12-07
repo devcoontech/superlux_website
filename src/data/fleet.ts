@@ -58,10 +58,10 @@ export function manufacturers(fleet: Vehicle[]): Manufacturer[] {
 
 /* Vehicle types used by the home search and the fleet filter. */
 export const VEHICLE_TYPES: { id: Exclude<VehicleBody, "poa">; name: string; tagline: string; image: string }[] = [
-  { id: "saloon", name: "Executive Saloons", tagline: "Refined & discreet", image: "/assets/images/fleet/mercedes-s-class.webp" },
-  { id: "limo", name: "Ultra-Luxury", tagline: "The grandest arrivals", image: "/assets/images/fleet/rolls-royce-phantom.webp" },
-  { id: "suv", name: "Luxury SUVs", tagline: "Space & presence", image: "/assets/images/fleet/range-rover.webp" },
-  { id: "van", name: "People Carriers", tagline: "Group travel", image: "/assets/images/fleet/mercedes-v-class.webp" },
+  { id: "saloon", name: "Executive Saloons", tagline: "Refined & discreet", image: "/assets/images/classes/saloon.webp" },
+  { id: "limo", name: "Ultra-Luxury", tagline: "The grandest arrivals", image: "/assets/images/classes/limo.webp" },
+  { id: "suv", name: "Luxury SUVs", tagline: "Space & presence", image: "/assets/images/classes/suv.webp" },
+  { id: "van", name: "People Carriers", tagline: "Group travel", image: "/assets/images/classes/van.webp" },
 ];
 export const vehiclesOfType = (fleet: Vehicle[], type: VehicleBody) => fleet.filter((v) => v.body === type);
 
