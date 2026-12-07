@@ -11,7 +11,8 @@ const pence = (p: number) => gbp(p / 100);
 export function PaymentOptions({ options, value, onChange, totalPence }: {
   options: OfferedOption[]; value: string; onChange: (o: PayOption) => void; totalPence: number;
 }) {
-  const card = options.filter((o) => !o.financing);
+  const card = options.filter((o) => !o.financing && o.option !== "cash");
+  const cash = options.filter((o) => o.option === "cash");
   const finance = options.filter((o) => o.financing);
   const Option = ({ o }: { o: OfferedOption }) => {
     const info = PAY_OPTION_INFO[o.option];
@@ -22,7 +23,7 @@ export function PaymentOptions({ options, value, onChange, totalPence }: {
         <span className="flex-1 min-w-0">
           <span className="flex flex-wrap items-baseline justify-between gap-x-3">
             <span className="text-white font-semibold text-[14.5px]">{info.label}</span>
-            <span className="text-gold font-semibold text-[14.5px]">{pence(o.amountPence)}{o.option === "deposit" ? " now" : ""}</span>
+            <span className="text-gold font-semibold text-[14.5px]">{pence(o.amountPence)}{o.option === "deposit" ? " now" : o.option === "cash" ? " on the day" : ""}</span>
           </span>
           <span className="block text-muted text-[13px] mt-1">
             {o.option === "deposit" ? `${info.detail} Balance of ${pence(totalPence - o.amountPence)} to pay later.` : info.detail}
@@ -44,6 +45,12 @@ export function PaymentOptions({ options, value, onChange, totalPence }: {
           <p className="field-label mb-1">Spread the cost <span className="ml-1.5 rounded-full border border-gold/40 px-2 py-0.5 text-[10.5px] text-gold normal-case tracking-normal">Financing</span></p>
           <p className="text-muted text-[12.5px] mb-2.5">The full amount is paid to us now by the provider. You repay them on their terms.</p>
           <div className="space-y-2.5">{finance.map((o) => <Option key={o.option} o={o} />)}</div>
+        </div>
+      )}
+      {cash.length > 0 && (
+        <div>
+          {(card.length > 0 || finance.length > 0) && <p className="field-label mb-2.5">Pay on the day</p>}
+          <div className="space-y-2.5">{cash.map((o) => <Option key={o.option} o={o} />)}</div>
         </div>
       )}
     </div>

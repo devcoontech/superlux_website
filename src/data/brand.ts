@@ -16,5 +16,5 @@ export const BRAND = {
   tiktok: "https://www.tiktok.com/@superluxechauffeurs",
   // Placeholders — to confirm:
   pricingBasePostcode: "RM11", // supplied by client; full address TBC
-  email: "[Email — to confirm]",
+  email: "", // the public email comes from Settings > Business details (support email); see contactEmail()
 } as const;

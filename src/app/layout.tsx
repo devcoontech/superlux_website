@@ -36,7 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // The live catalogue from the booking system, shared with the booking flow, quick view and navigation.
   const [fleet, services, extras, config, airports, terms] = await Promise.all([getFleetWithPoa(), getServices(), getExtras(), getConfig(), getAirports(), getTerms()]);
   return (
-    <html lang="en-GB" className={`${serif.variable} ${sans.variable}`}>
+    <html lang="en-GB" className={`${serif.variable} ${sans.variable}`} suppressHydrationWarning>
       <body className="font-sans antialiased">
         <SiteLoaderMarkup />
         <SiteLoader />

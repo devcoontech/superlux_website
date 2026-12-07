@@ -1,4 +1,5 @@
-import { apiPost } from "@/lib/api";
+import { api, apiPost } from "@/lib/api";
+import { isSignedIn, withSession } from "@/services/accountService";
 import type { BookingState } from "@/store/booking";
 import type { OfferedOption, PayOption } from "@/services/paymentService";
 
@@ -24,11 +25,13 @@ export type BookingLeg = {
   childSeats: number | null; routeMiles: number | null; chauffeur: string | null; dispatchStatus: string; totalPence: number;
 };
 export type BookingView = {
-  reference: string; status: string; paymentStatus: string; createdAt: string; service: { slug: string; title: string } | null;
+  reference: string; status: string; paymentStatus: string; createdAt: string;
+  /** How the customer chose to pay: "cash" = cash on the day, or an online option. */
+  paymentMethod?: string | null; service: { slug: string; title: string } | null;
   vehicle: { slug: string; name: string } | null; journeyType: "one_way" | "return" | null; leadPassenger: string | null; legs: BookingLeg[];
   extras: { name: string; quantity: number; totalPence: number }[];
   charges?: { description: string; details: string | null; amountPence: number; addedAt: string }[];
-  money: { currency: string; totalPence: number; paidPence: number; refundedPence: number; balancePence: number; depositDuePence: number; dueNowPence: number; canPay: boolean };
+  money: { currency: string; totalPence: number; paidPence: number; refundedPence: number; balancePence: number; depositDuePence: number; dueNowPence: number; canPay: boolean; /** Cash still to collect on the day. */ payOnDay?: boolean };
   /** How this booking can be paid now (empty when nothing can be paid online). */
   payOptions?: OfferedOption[];
   onRequest?: boolean;
@@ -65,12 +68,15 @@ export const bookingService = {
   },
   /** Sends the request. The key makes a retried submit (a double click, a dropped connection) return the same booking. */
   create(b: BookingState, idempotencyKey: string, termsVersion: string) {
-    return apiPost<BookingView>("/api/public/booking-requests", {
+    // Signed in: the booking goes on the customer's account (and shows under My Account).
+    // Signed in: the booking goes on the customer's account (the sign-in cookie is sent). Otherwise a guest booking.
+    const base: RequestInit = { method: "POST", cache: "no-store" };
+    return api<BookingView>("/api/public/booking-requests", { ...(isSignedIn() ? withSession(base) : base), body: JSON.stringify({
       ...journeyOf(b),
       contact: { name: b.name.trim(), email: b.email.trim(), phone: b.phone.trim(), company: b.company.trim() || null },
       notes: b.notes.trim() || null, onBehalf: b.onBehalf, paymentOption: b.payMode || null, returnUrl: window.location.origin,
       consent: b.consent, termsAccepted: b.termsAccepted, termsVersion, idempotencyKey,
-    });
+    }) });
   },
   lookup(reference: string, email: string) {
     return apiPost<BookingView>("/api/public/bookings/lookup", { reference: reference.trim(), email: email.trim() });

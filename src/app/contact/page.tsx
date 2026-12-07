@@ -11,6 +11,7 @@ import { SectionHead } from "@/components/SectionHead";
 import { SectionImage } from "@/components/VehicleArt";
 import { sectionImage } from "@/data/media";
 import { BRAND } from "@/data/brand";
+import { contactEmail } from "@/lib/catalogue";
 import { FAQS } from "@/data/faqs";
 
 export const metadata: Metadata = pageMeta({ title: "Contact & Quote", path: "/contact", description: "Call, WhatsApp or send an enquiry to request a quotation from Superluxe Chauffeurs in London." });
@@ -38,7 +39,8 @@ const enquiryTypes = [
 
 const quickQuestions = ["Bookings", "Changes & cancellations", "Vehicles"].map((c) => FAQS[c][0]);
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const email = await contactEmail();
   return (
     <>
       <PageHero title="Contact & Quote" eyebrow="Get in touch" lead="Request a quotation or ask us anything. We'll respond promptly." crumbs={[["Home", "/"], ["Contact"]]} image="/assets/images/sections/contact-hero.webp" tall />
@@ -81,7 +83,7 @@ export default function ContactPage() {
             <div className="card p-7">
               <h3 className="h-serif text-2xl mb-3">Direct details</h3>
               <a href={BRAND.phoneHref} className="flex items-center gap-3 py-3 border-b border-line text-[15px] text-white hover:text-gold"><Phone size={16} className="text-gold shrink-0" />{BRAND.phone}</a>
-              <div className="flex items-center gap-3 py-3 border-b border-line text-sm text-white/90"><Mail size={16} className="text-gold shrink-0" />{BRAND.email}</div>
+              {email && <a href={`mailto:${email}`} className="flex items-center gap-3 py-3 border-b border-line text-sm text-white/90 hover:text-gold"><Mail size={16} className="text-gold shrink-0" />{email}</a>}
               <a href={BRAND.instagram} target="_blank" rel="noreferrer" className="flex items-center gap-3 py-3 border-b border-line text-[15px] text-white hover:text-gold"><Instagram size={16} className="text-gold shrink-0" />Instagram</a>
               <a href={BRAND.tiktok} target="_blank" rel="noreferrer" className="flex items-center gap-3 py-3 border-b border-line text-[15px] text-white hover:text-gold"><TikTok size={16} className="text-gold shrink-0" />TikTok</a>
               <Link href="/book" className="btn btn-outline w-full mt-6">Start a full booking <ArrowRight size={15} /></Link>

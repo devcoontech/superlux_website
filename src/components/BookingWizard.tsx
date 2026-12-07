@@ -19,7 +19,8 @@ import { AddressField } from "./AddressField";
 import { VehicleMedia } from "./VehicleArt";
 import { useCatalogue } from "./FleetProvider";
 import { PaymentOptions } from "./PaymentOptions";
-import { offeredFor } from "@/services/paymentService";
+import { ONLINE_OPTIONS, offeredFor } from "@/services/paymentService";
+import { useSession } from "@/services/accountService";
 import type { PublicConfig } from "@/lib/catalogue";
 
 const STEPS = ["Vehicle", "Journey", "Extras", "Your Details", "Review"];
@@ -74,9 +75,16 @@ function stepErrors(b: BookingState): Errors {
 const suitable = (v: Vehicle, pax: number, bags: number) => v.poa || ((v.pax ?? 99) >= pax && ((v.lgBags ?? 0) + (v.smBags ?? 0) >= bags || v.pax == null));
 /** Sent as a quote request (no payment): a price-on-application vehicle, one staff confirm by hand, or an on-request time. */
 const needsQuote = (b: BookingState, v?: Vehicle) => !v || !!v.poa || v.avail === "quote" || v.avail === "followup" || b.slotState === "manual";
-/** Instantly bookable vehicles are paid for now; anything the team confirms first is paid by link afterwards. */
+/** An instantly bookable vehicle: secured by paying now online, or confirmed straight away when paying cash on the day. */
+const instantBook = (b: BookingState, v: Vehicle | undefined, config: PublicConfig | null) => !needsQuote(b, v) && v?.avail === "confirmed" && !config?.booking.requireApproval;
+/** Paid online now: an instantly bookable vehicle, an online option switched on, and the customer didn't choose cash. */
 const paysNow = (b: BookingState, v: Vehicle | undefined, config: PublicConfig | null) =>
-  !needsQuote(b, v) && v?.avail === "confirmed" && !config?.booking.requireApproval && Object.values(config?.payment.options ?? {}).some(Boolean);
+  instantBook(b, v, config) && b.payMode !== "cash" && ONLINE_OPTIONS.some((k) => config?.payment.options?.[k]);
+/** Paying cash on the day: chosen, or the only way to pay that is switched on. */
+const paysCash = (b: BookingState, config: PublicConfig | null) => {
+  const o = config?.payment.options;
+  return b.payMode === "cash" || (!!o?.cash && !ONLINE_OPTIONS.some((k) => o?.[k]));
+};
 const niceDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
 /* ---------- Live price from the booking system ---------- */
@@ -251,7 +259,8 @@ function Panel({ b }: { b: BookingState }) {
   const quote = needsQuote(b, v);
   const { config } = useCatalogue();
   const payNow = paysNow(b, v, config);
-  const label = b.step === LAST ? (busy ? (payNow ? "Opening secure payment…" : "Sending…") : quote ? "Submit Quote Request" : payNow ? "Continue to Secure Payment" : "Confirm Booking Request") : busy ? "Checking…" : `Continue to ${STEPS[b.step]}`;
+  const cashBook = !quote && paysCash(b, config) && instantBook(b, v, config);
+  const label = b.step === LAST ? (busy ? (payNow ? "Opening secure payment…" : "Sending…") : quote ? "Submit Quote Request" : payNow ? "Continue to Secure Payment" : cashBook ? "Confirm Booking" : "Confirm Booking Request") : busy ? "Checking…" : `Continue to ${STEPS[b.step]}`;
 
   return (
     <div className="min-w-0 rounded-lg border border-line bg-bg-2 p-5 sm:p-7 lg:p-9">
@@ -467,14 +476,14 @@ function PriceRows({ quote }: { quote: Quote }) {
   );
 }
 
-function priceNote(b: BookingState, q: Quote, scope: "booking" | "journey" = "booking") {
+function priceNote(b: BookingState, q: Quote, scope: "booking" | "journey" = "booking", depositOnline = true) {
   const parts: string[] = [];
   if (isHourly(b)) parts.push(`Based on ${b.duration} hours of hire.`);
   else {
     const miles = q.legs[0]?.routeMiles;
     parts.push(miles != null ? `Based on a route of about ${Math.round(miles)} miles${isReturn(b) ? " each way" : ""}, with ${q.includedMiles} miles included ${!isReturn(b) ? "per booking" : scope === "journey" ? "per journey" : "across both journeys"}.` : "We'll confirm the mileage for your route.");
   }
-  if (q.paymentMode === "deposit" && q.depositDuePence < q.totalPence) parts.push(`A deposit of ${pence(q.depositDuePence)} secures the booking once confirmed.`);
+  if (depositOnline && q.paymentMode === "deposit" && q.depositDuePence < q.totalPence) parts.push(`A deposit of ${pence(q.depositDuePence)} secures the booking once confirmed.`);
   parts.push("Your final price is confirmed by our team.");
   return parts.join(" ");
 }
@@ -511,7 +520,7 @@ function StepExtras({ b }: { b: BookingState }) {
                 {!q.quote.available && <p className="flex items-start gap-2.5 rounded-lg border border-[#e0a53a]/40 p-4 text-[14.5px] text-[#ecd9b4] mb-3"><Info size={18} className="shrink-0 mt-0.5" /><span>{q.quote.legs.find((l) => !l.available)?.unavailableReason ?? "This vehicle is no longer free at that time."} Please choose another time, or send your request and our team will look for an alternative.</span></p>}
                 {quote && <p className="flex items-start gap-2.5 rounded-lg border border-gold/40 p-4 text-[14.5px] text-white mb-3"><Info size={18} className="text-gold shrink-0 mt-0.5" /><span>Our team needs to confirm availability for this booking. We&apos;ll confirm your price, and no payment is needed yet.</span></p>}
                 <PriceRows quote={q.quote} />
-                <p className="text-muted text-[13px] mt-3">{priceNote(b, q.quote, config?.pricing.mileageAllowanceScope)}</p>
+                <p className="text-muted text-[13px] mt-3">{priceNote(b, q.quote, config?.pricing.mileageAllowanceScope, !!config?.payment.options?.deposit)}</p>
               </>
             : q.error
               ? <p role="alert" className="flex items-start gap-2.5 rounded-lg border border-[#ff8a85]/40 p-4 text-[14.5px] text-[#ffb3ae]"><AlertCircle size={18} className="shrink-0 mt-0.5" /><span>{q.error}</span></p>
@@ -522,9 +531,20 @@ function StepExtras({ b }: { b: BookingState }) {
 }
 
 function StepDetails({ b, e }: { b: BookingState; e: Errors }) {
+  // Signed in: start from the account's details (the customer can still change them for another passenger).
+  const session = useSession();
+  useEffect(() => {
+    const c = session?.customer;
+    if (!c) return;
+    const fill: Partial<BookingState> = {};
+    if (!b.name.trim()) fill.name = c.name;
+    if (!b.email.trim()) fill.email = c.email;
+    if (!b.phone.trim() && c.phone) fill.phone = c.phone;
+    if (Object.keys(fill).length) b.set(fill);
+  }, [session?.customer.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <Head title="Who's travelling?" sub="We'll use these details to confirm your booking." />
+      <Head title="Who's travelling?" sub={session ? `Booking as ${session.customer.email}. This booking will appear in My Account.` : "We'll use these details to confirm your booking."} />
       <div className="grid sm:grid-cols-2 gap-4">
         <Field label="Lead passenger name" req error={e.name}><input className={input} autoComplete="name" value={b.name} onChange={(x) => b.set({ name: x.target.value })} /></Field>
         <Field label={`Email${EMAIL_REQUIRED ? "" : " (optional)"}`} req={EMAIL_REQUIRED} error={e.email}><input type="email" autoComplete="email" className={input} value={b.email} onChange={(x) => b.set({ email: x.target.value })} /></Field>
@@ -618,15 +638,20 @@ function StepPayment({ b, e }: { b: BookingState; e: Errors }) {
     if (options.length && !options.some((o) => o.option === b.payMode)) b.set({ payMode: options[0].option });
   }, [options.map((o) => o.option).join(), b.payMode]); // eslint-disable-line react-hooks/exhaustive-deps
   const hold = config?.payment.checkoutHoldMinutes ?? 30;
+  const instant = instantBook(b, v, config);
   if (!options.length) {
-    return <p className="flex items-start gap-2.5 rounded-lg border border-gold/40 p-4 text-[14.5px] text-white mb-7"><Info size={18} className="text-gold shrink-0 mt-0.5" /> Our team will confirm your journey and email you a secure payment link. Your booking is confirmed once the deposit is paid.</p>;
+    return <p className="flex items-start gap-2.5 rounded-lg border border-gold/40 p-4 text-[14.5px] text-white mb-7"><Info size={18} className="text-gold shrink-0 mt-0.5" /> No payment is taken now. Our team will confirm your journey and let you know how to pay.</p>;
   }
   return (
-    <Section title={now ? "How would you like to pay?" : "How would you like to pay once confirmed?"}>
+    <Section title={now || b.payMode === "cash" ? "How would you like to pay?" : "How would you like to pay once confirmed?"}>
       <PaymentOptions options={options} value={b.payMode} onChange={(o) => b.set({ payMode: o })} totalPence={total} />
       <div className="mt-2"><Err text={e.payMode} /></div>
       <p className="text-muted text-[13.5px] mt-3 flex items-start gap-2"><Lock size={14} className="text-gold shrink-0 mt-0.5" />
-        {now
+        {b.payMode === "cash"
+          ? (instant
+            ? `No payment is taken now. Your booking is confirmed as soon as you book, and you pay ${pence(total)} in cash to your chauffeur on the day.`
+            : `No payment is taken now. Our team confirms this vehicle first, then you pay ${pence(total)} in cash to your chauffeur on the day.`)
+          : now
           ? `You'll pay on a secure ${b.payMode === "paypal" ? "PayPal" : "Stripe"} page. We hold your vehicle for ${hold} minutes while you pay, and your booking is confirmed as soon as payment is received.`
           : "This vehicle is confirmed by our team first. We'll then email you a secure payment link, and your booking is confirmed once payment is received."}
       </p>
@@ -685,6 +710,9 @@ function Confirmation({ b }: { b: BookingState }) {
   const quote = enquiry || !!r.onRequest || b.slotState === "manual";
   // A booking that had to be paid now but wasn't (the payment page couldn't open, or the customer came back).
   const held = !!r?.payment?.required && r.money.paidPence === 0 && r.status === "awaiting_payment";
+  // Cash on the day: confirmed at once for an instantly bookable vehicle, otherwise once the team has checked it.
+  const cash = r?.paymentMethod === "cash";
+  const confirmed = !!r && ["confirmed", "driver_assigned"].includes(r.status);
   const service = r?.service?.title || services.find((s) => s.id === b.service)?.name || "—";
 
   const legs = r?.legs ?? [];
@@ -698,13 +726,16 @@ function Confirmation({ b }: { b: BookingState }) {
     ["Lead passenger", b.name],
     ...(r && terms?.version ? [["Terms accepted", `Version ${terms.version}`] as [string, string]] : []),
     ...(r ? [["Estimated total", pence(r.money.totalPence)] as [string, string]] : []),
-    ["Payment", r?.payment?.required ? (r.money.paidPence > 0 ? "Received" : "Not yet paid") : "No payment taken yet"],
+    ["Payment", cash ? `Cash on the day (${pence(r!.money.balancePence)} to pay)` : r?.payment?.required ? (r.money.paidPence > 0 ? "Received" : "Not yet paid") : "No payment taken yet"],
   ];
   return (
     <div className="max-w-[720px] mx-auto text-center rounded-lg border border-line bg-bg-2 p-6 sm:p-10" role="status">
       <CheckCircle size={52} className="text-gold mx-auto mb-5" />
-      <h2 className="h-serif text-3xl md:text-4xl mb-3">{quote ? "Quote request received" : held ? "Your vehicle is held" : "Booking request received"}</h2>
-      <p className="text-muted text-[16px] max-w-[520px] mx-auto">{quote ? "Thank you. Our team will prepare your tailored quotation and be in touch shortly."
+      <h2 className="h-serif text-3xl md:text-4xl mb-3">{enquiry || (quote && !r) ? "Quote request received" : held ? "Your vehicle is held" : confirmed ? "Booking confirmed" : "Booking request received"}</h2>
+      <p className="text-muted text-[16px] max-w-[520px] mx-auto">{enquiry ? "Thank you. Our team will prepare your tailored quotation and be in touch shortly."
+        : cash && confirmed ? `Thank you. Your journey is booked. Please pay ${pence(r!.money.balancePence)} in cash to your chauffeur on the day. Keep your reference to manage your booking.`
+        : cash ? "Thank you. Our team will check availability and confirm your journey. Payment is by cash to your chauffeur on the day."
+        : quote ? "Thank you. Our team will prepare your tailored quotation and be in touch shortly."
         : held ? `Complete your payment within ${r?.holdMinutes ?? 30} minutes to confirm this booking. ${r?.payment?.error ?? ""}`
         : "Thank you. Our team will confirm your journey and email you a secure payment link. Your booking is confirmed once payment is received."}</p>
       {held && <Link href={`/lookup?ref=${encodeURIComponent(b.reference)}`} className="btn btn-gold mt-6">Complete Payment</Link>}

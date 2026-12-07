@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronDown, Menu, X } from "@/components/icons";
+import { ChevronDown, Menu, UserCircle, X } from "@/components/icons";
 import { Logo } from "./Logo";
 import { NAV_LINKS } from "@/data/navigation";
 import { EXTRA_SERVICE_PAGES, SERVICES } from "@/data/services";
@@ -92,6 +92,7 @@ export function Nav() {
             })}
           </nav>
           <div className="flex items-center gap-2 justify-self-end">
+            <Link href="/account" aria-label="My account" title="My account" className="hidden sm:flex w-11 h-11 rounded-full border border-white/25 bg-black/40 items-center justify-center hover:border-gold hover:text-gold"><UserCircle size={22} /></Link>
             <Link href="/book" className="max-[359px]:hidden btn btn-gold !rounded-full !normal-case !tracking-normal !font-semibold !text-[13px] lg:!text-[14px] !px-3.5 lg:!px-6 !py-2 lg:!py-3">Book Now</Link>
             <button className="lg:hidden w-11 h-11 rounded-full border border-white/25 bg-black/40 flex items-center justify-center" aria-label="Open menu" aria-expanded={open} onClick={() => setOpen(true)}><Menu size={20} /></button>
           </div>
@@ -131,6 +132,7 @@ export function Nav() {
             );
           })}
           <Link href="/lookup" onClick={closeMobile} className="h-serif text-2xl py-3.5 border-b border-line">Manage Booking</Link>
+          <Link href="/account" onClick={closeMobile} className="h-serif text-2xl py-3.5 border-b border-line">My Account</Link>
         </nav>
         <Link href="/book" className="btn btn-gold w-full mt-7" onClick={closeMobile}>Book Your Chauffeur</Link>
       </div>

@@ -105,3 +105,8 @@ export async function getConfig(): Promise<PublicConfig | null> {
     return null;
   }
 }
+
+/** The email address to show customers: the support email set in the dashboard, if any (hidden until it is set). */
+export async function contactEmail(): Promise<string | null> {
+  return (await getConfig())?.company.supportEmail || null;
+}

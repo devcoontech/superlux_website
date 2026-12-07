@@ -4,6 +4,7 @@ export {
   PiAirplaneTilt as Plane,
   PiArmchair as Armchair,
   PiArrowRight as ArrowRight,
+  PiUserCircle as UserCircle,
   PiArrowsDownUp as ArrowUpDown,
   PiBriefcase as Briefcase,
   PiCalendarBlank as Calendar,
