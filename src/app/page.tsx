@@ -114,9 +114,11 @@ export default async function Home() {
 
       <div className="bg-bg-2"><BookingStepsSection title="Book in four simple steps" bookHref="/book" /></div>
 
-      {/* Luxury fleet */}
-      <section className="section">
-        <div className="container-x">
+      {/* Luxury fleet, over a darkened showroom photo */}
+      <section className="section relative overflow-hidden">
+        <img src="/assets/images/sections/fleet-bg.webp" alt="" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover object-[center_35%]" />
+        <div className="absolute inset-0" style={{ background: "linear-gradient(180deg,rgba(6,6,7,.7),rgba(6,6,7,.86) 40%,rgba(6,6,7,.95))" }} />
+        <div className="container-x relative">
           <SectionHead eyebrow="Our Luxury Fleet" title="A fleet of excellence" sub="From executive saloons to the most prestigious marques." />
           <div className="card-grid">{byPhoto.slice(0, 6).map((v) => <Reveal key={v.id} className="h-full"><VehicleCard v={v} quickView /></Reveal>)}</div>
           <div className="text-center mt-12"><Link href="/fleet" className="btn btn-outline">View Full Fleet <ArrowRight size={15} /></Link></div>

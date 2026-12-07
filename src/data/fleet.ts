@@ -46,6 +46,11 @@ const BRAND_ORDER = Object.keys(BRAND_LOGOS);
 
 export type Manufacturer = { name: string; slug: string; logo: string | null; logoHeight: number; count: number };
 
+/** Every manufacturer we hold a logo for, in display order, whether or not the fleet has one of its cars yet. */
+export const LOGO_BRANDS = BRAND_ORDER.map((name) => ({
+  name, slug: brandSlug(name), logo: `/assets/logos/brands/${BRAND_LOGOS[name][0]}.svg`, logoHeight: BRAND_LOGOS[name][1],
+}));
+
 /** The manufacturers in the current fleet, for the brand scroller and the fleet filter. */
 export function manufacturers(fleet: Vehicle[]): Manufacturer[] {
   const names = [...new Set(fleet.map(brandOf).filter((b): b is string => !!b))];
