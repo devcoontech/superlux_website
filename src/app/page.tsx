@@ -19,6 +19,7 @@ import { BrandScroller } from "@/components/BrandScroller";
 import { CtaBanner } from "@/components/ui";
 import { FaqAccordion } from "@/components/FaqAccordion";
 import { BookingStepsSection } from "@/components/DetailSections";
+import { ReviewsSection } from "@/components/Reviews";
 
 
 export const metadata: Metadata = pageMeta({
@@ -121,6 +122,9 @@ export default async function Home() {
           <div className="text-center mt-12"><Link href="/fleet" className="btn btn-outline">View Full Fleet <ArrowRight size={15} /></Link></div>
         </div>
       </section>
+
+      {/* Client reviews (published from the dashboard; hidden until there are some) */}
+      <ReviewsSection />
 
       <div className="bg-bg-2"><HomeAbout /></div>
 

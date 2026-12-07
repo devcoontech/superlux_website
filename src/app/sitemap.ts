@@ -8,7 +8,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [FLEET, AIRPORTS] = await Promise.all([getFleetWithPoa(), loadAirports()]);
 
   const base = BRAND.domain;
-  const routes = ["", "/fleet", "/services", "/about", "/faq", "/contact", "/privacy", "/terms"];
+  const routes = ["", "/fleet", "/services", "/about", "/faq", "/contact", "/feedback", "/privacy", "/terms"];
   const dyn = [
     ...FLEET.map((v) => `/fleet/${v.id}`),
     ...SERVICES.map((s) => `/services/${s.id}`),

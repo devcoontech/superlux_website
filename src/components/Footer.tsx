@@ -26,7 +26,7 @@ export function Footer() {
           </div>
           <div>
             <h4 className="label-caps mb-4">Explore</h4>
-            {[["Our Fleet","/fleet"],["About Us","/about"],["FAQ","/faq"],["Book Now","/book"],["Manage Booking","/lookup"],["Contact / Quote","/contact"]].map(([l,h]) => <Link key={h} href={h} className={link}>{l}</Link>)}
+            {[["Our Fleet","/fleet"],["About Us","/about"],["FAQ","/faq"],["Book Now","/book"],["Manage Booking","/lookup"],["Feedback & Reviews","/feedback"],["Contact / Quote","/contact"]].map(([l,h]) => <Link key={h} href={h} className={link}>{l}</Link>)}
           </div>
           <div className="col-span-2 lg:col-span-1">
             <h4 className="label-caps mb-4">Contact</h4>
