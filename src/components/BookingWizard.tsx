@@ -11,7 +11,7 @@ import { bookingService, isHourly, isReturn, stopsText, type Quote } from "@/ser
 import { enquiryService } from "@/services/enquiryService";
 import { analyticsService } from "@/services/analyticsService";
 import { EMAIL_REQUIRED } from "@/schemas/booking";
-import { gbp, AVAIL_META } from "@/lib/format";
+import { gbp, AVAIL_META, pence, isEmail } from "@/lib/format";
 import { ApiError } from "@/lib/api";
 import { BookingCalendar } from "./BookingCalendar";
 import { DatePicker, TimePicker } from "./Pickers";
@@ -32,7 +32,6 @@ const textarea = "w-full bg-bg-3 border border-white/15 rounded-lg px-4 py-3 tex
 const selected = (on: boolean) => (on ? "border-gold bg-gold/[0.07]" : "border-white/15 bg-bg-3 hover:border-white/40");
 
 type Errors = Record<string, string>;
-const pence = (p: number) => gbp(p / 100);
 
 function journeyErrors(b: BookingState): Errors {
   const e: Errors = {};
@@ -56,7 +55,7 @@ function stepErrors(b: BookingState): Errors {
     case 4: {
       const e: Errors = {};
       if (!b.name.trim()) e.name = "Please enter the lead passenger's name.";
-      const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.email);
+      const emailOk = isEmail(b.email);
       if (EMAIL_REQUIRED ? !emailOk : b.email && !emailOk) e.email = "Please enter a valid email address.";
       if (!b.phone.trim()) e.phone = "Please enter a mobile number.";
       return e;

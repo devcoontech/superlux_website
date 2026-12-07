@@ -7,6 +7,7 @@ import { Select } from "./Pickers";
 import { enquiryService } from "@/services/enquiryService";
 import { analyticsService } from "@/services/analyticsService";
 import { ApiError } from "@/lib/api";
+import { isEmail } from "@/lib/format";
 
 const SERVICE_OPTIONS = ["Not sure yet", ...SERVICES.map((s) => s.name)].map((n) => ({ value: n, label: n }));
 const input = "bg-white/[0.04] border border-white/15 rounded-md px-3.5 text-[15px] text-white placeholder:text-muted-2 focus:border-gold focus:outline-none w-full";
@@ -22,7 +23,7 @@ export function QueryForm() {
     const name = String(f.get("name") || "").trim();
     const email = String(f.get("email") || "").trim();
     const phone = String(f.get("phone") || "").trim();
-    if (!name || !phone || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !f.get("consent")) { setErr("Please complete the required fields and provide consent."); return; }
+    if (!name || !phone || !isEmail(email) || !f.get("consent")) { setErr("Please complete the required fields and provide consent."); return; }
     setErr(null); setBusy(true);
     try {
       const service = String(f.get("service") || "");

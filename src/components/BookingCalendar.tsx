@@ -8,6 +8,7 @@ import { isHourly } from "@/services/bookingService";
 import { ApiError } from "@/lib/api";
 import { DatePicker, TimePicker } from "./Pickers";
 import { useCatalogue } from "./FleetProvider";
+import { isEmail } from "@/lib/format";
 
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const input = "bg-bg-3 border border-white/15 rounded px-4 py-3 text-[14.5px] focus:border-gold focus:outline-none w-full";
@@ -138,7 +139,7 @@ function SlotEnquiry({ info, onBack }: { info: { date: string; time: string }; o
     </div>
   );
   const submit = async () => {
-    const emailOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email);
+    const emailOk = isEmail(f.email);
     if (!f.name || !emailOk || !f.phone || !f.date || !f.time) { setErr("Please complete name, a valid email, phone, date and time."); return; }
     setErr(false); setBusy(true);
     try {

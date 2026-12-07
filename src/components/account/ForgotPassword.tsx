@@ -6,6 +6,7 @@ import { accountService, passwordProblem } from "@/services/accountService";
 import { ApiError } from "@/lib/api";
 import { BRAND } from "@/data/brand";
 import { Field, Notice, input } from "./AccountPanel";
+import { isEmail } from "@/lib/format";
 
 /**
  * Forgot password, in two steps: request a 6-digit code by email (valid 15 minutes, five tries), then set a new
@@ -24,7 +25,7 @@ export function ForgotPassword() {
     e.preventDefault();
     const mail = String(new FormData(e.currentTarget).get("email") ?? "").trim();
     setError(null);
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { setErrs({ email: "Enter a valid email address." }); return; }
+    if (!isEmail(mail)) { setErrs({ email: "Enter a valid email address." }); return; }
     setErrs({}); setBusy(true);
     try {
       const r = await accountService.forgot(mail);

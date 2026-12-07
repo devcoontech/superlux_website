@@ -45,7 +45,8 @@ a **clearly-labelled placeholder**. This is the list to resolve before launch. I
 ## Brand & business facts (placeholders until confirmed — WEB-12)
 
 11. **Official logo** asset (ideally original vector) — see `ASSET-MAP.md`.
-12. **Email address** is still a placeholder. **Phone (0203 745 5540), address (Mayfair Place,
+12. **Email address:** enter it in the dashboard (Settings > Business details > support email); the
+    footer and contact page show it, and hide the line while it is empty. **Phone (0203 745 5540), address (Mayfair Place,
     London W1J 8AJ)** and the items in 14–15 were taken from the client's live site
     (superluxe.uk); confirm they are current. Also confirm whether Mayfair or RM11 is the base.
 13. **Licensing, insurance statements, chauffeur credentials, guarantees** — none published

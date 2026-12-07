@@ -7,7 +7,6 @@ export function VehicleMedia({ v, className = "" }: { v: Vehicle; className?: st
   if (img) return <img src={img} alt={v.name} loading="lazy" decoding="async" className={className} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />;
   return <VehicleArt body={v.poa ? "poa" : v.body} className={className} />;
 }
-export const hasPhoto = (v: Vehicle) => !!vehImage(v);
 
 
 // Brand-styled placeholder silhouette (see ASSET-MAP.md). Varies by body type.

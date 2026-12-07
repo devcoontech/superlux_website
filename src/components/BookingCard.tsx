@@ -1,14 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
-import { AlertTriangle, Check, Info, MapPin, Calendar, Users } from "@/components/icons";
+import { Check, Info, MapPin, Calendar, Users } from "@/components/icons";
 import { bookingService, type BookingView } from "@/services/bookingService";
 import { ApiError } from "@/lib/api";
-import { gbp } from "@/lib/format";
+import { pence } from "@/lib/format";
 import { BRAND } from "@/data/brand";
 import { PaymentOptions } from "./PaymentOptions";
 import type { PayOption } from "@/services/paymentService";
 
-const pence = (p: number) => gbp(p / 100);
 /** What each booking status means to the customer. */
 export const STATUS: Record<string, { label: string; cls: string; text: string }> = {
   pending: { label: "Request received", cls: "text-[#e0a53a]", text: "Our team is checking your journey. We'll email you to confirm it, with a secure payment link. Your booking is confirmed once payment is received." },

@@ -6,9 +6,9 @@ import { accountService, passwordProblem, useSession, type Customer } from "@/se
 import type { BookingView } from "@/services/bookingService";
 import { ApiError } from "@/lib/api";
 import { BookingCard } from "@/components/BookingCard";
+import { isEmail } from "@/lib/format";
 
 export const input = "bg-bg-2 border border-line rounded px-4 py-3 text-[14.5px] focus:border-gold focus:outline-none w-full";
-const emailOk = (e: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e.trim());
 
 export function Field({ label, error, children }: { label: string; error?: string | null; children: ReactNode }) {
   return (
@@ -45,7 +45,7 @@ function SignIn() {
     const f = new FormData(e.currentTarget);
     const v = (k: string) => String(f.get(k) ?? "").trim();
     const bad: Record<string, string> = {};
-    if (!emailOk(v("email"))) bad.email = "Enter a valid email address.";
+    if (!isEmail(v("email"))) bad.email = "Enter a valid email address.";
     if (mode === "login" && !String(f.get("password") ?? "")) bad.password = "Enter your password.";
     if (mode === "register") {
       if (!v("name")) bad.name = "Enter your name.";

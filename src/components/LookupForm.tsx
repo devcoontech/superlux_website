@@ -5,6 +5,7 @@ import { Search, AlertTriangle, CheckCircle } from "@/components/icons";
 import { bookingService, type BookingView } from "@/services/bookingService";
 import { ApiError } from "@/lib/api";
 import { BookingCard } from "./BookingCard";
+import { isEmail } from "@/lib/format";
 
 const input = "bg-bg-2 border border-line rounded px-4 py-3 text-[14.5px] focus:border-gold focus:outline-none w-full";
 
@@ -32,7 +33,7 @@ export function LookupForm() {
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault(); const f = new FormData(e.currentTarget);
     const ref = String(f.get("ref") || "").trim(); const mail = String(f.get("email") || "").trim();
-    if (!ref || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { setStatus("invalid"); setBooking(null); return; }
+    if (!ref || !isEmail(mail)) { setStatus("invalid"); setBooking(null); return; }
     await find(ref, mail);
   };
   return (

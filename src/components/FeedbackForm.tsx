@@ -6,6 +6,7 @@ import { ArrowRight, Camera, CheckCircle, StarFill, X } from "@/components/icons
 import { Select } from "./Pickers";
 import { useCatalogue } from "./FleetProvider";
 import { API_URL } from "@/lib/api";
+import { isEmail } from "@/lib/format";
 
 const input = "bg-bg-2 border border-line rounded px-4 py-3 text-[14.5px] focus:border-gold focus:outline-none w-full";
 const RATINGS = [
@@ -94,7 +95,7 @@ export function FeedbackForm() {
     const f = new FormData(e.currentTarget);
     const comments = String(f.get("comments") || "").trim(), chauffeur = String(f.get("chauffeurFeedback") || "").trim();
     if (name.trim().length < 2) return setErr("Please enter your name.");
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setErr("Please enter a valid email address.");
+    if (!isEmail(email.trim())) return setErr("Please enter a valid email address.");
     if (!ratings.ratingOverall) return setErr("Please give your overall experience a star rating.");
     if (ratings.ratingOverall <= 2 && !comments && !chauffeur) return setErr(MESSAGES.comment_required);
     setErr(null); setBusy(true);

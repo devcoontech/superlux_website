@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Clock } from "@/components/icons";
 
@@ -249,48 +249,6 @@ export function TimePicker({ value, onChange, placeholder = "Select time", class
           </div>
         </div>,
         { role: "dialog", label: ariaLabel || "Choose a time" },
-      )}
-    </>
-  );
-}
-
-export function Autocomplete({ value, onChange, suggestions, className = "", placeholder, autoComplete, inputRef }: {
-  value: string; onChange: (v: string) => void; suggestions: string[]; className?: string; placeholder?: string; autoComplete?: string; inputRef?: RefObject<HTMLInputElement>;
-}) {
-  const { open, setOpen, close, place, triggerRef, popRef, portal } = usePopover<HTMLInputElement>();
-  const [active, setActive] = useState(-1);
-  const listId = useId();
-  const q = value.trim().toLowerCase();
-  const matches = suggestions.filter((s) => s.toLowerCase().includes(q) && s !== value);
-  const show = open && matches.length > 0;
-
-  useEffect(() => { setActive(-1); }, [value]);
-  useLayoutEffect(() => { if (show) place(); }, [show, matches.length, place]);
-  useEffect(() => { if (show && active >= 0) scrollWithin(popRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)); }, [show, active, popRef]);
-
-  const choose = (v: string) => { onChange(v); close(); };
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((i) => Math.min(matches.length - 1, i + 1)); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
-    else if (e.key === "Enter" && show && active >= 0) { e.preventDefault(); choose(matches[active]); }
-    else if (e.key === "Tab") close();
-  };
-
-  return (
-    <>
-      <input ref={(el) => { (triggerRef as { current: HTMLInputElement | null }).current = el; if (inputRef) (inputRef as { current: HTMLInputElement | null }).current = el; }}
-        role="combobox" aria-autocomplete="list" aria-expanded={show} aria-controls={show ? listId : undefined} aria-activedescendant={show && active >= 0 ? `${listId}-${active}` : undefined}
-        value={value} placeholder={placeholder} autoComplete={autoComplete || "off"} className={className}
-        onChange={(e) => { onChange(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKey} />
-      {show && portal(
-        <ul className="relative py-1.5 max-h-[260px] overflow-y-auto pick-scroll">
-          {matches.map((s, i) => (
-            <li key={s} id={`${listId}-${i}`} data-index={i} role="option" aria-selected={i === active}
-              onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setActive(i)} onClick={() => choose(s)}
-              className={`px-4 py-2.5 text-[14.5px] cursor-pointer transition-colors ${i === active ? "bg-white/[0.06] text-gold" : "text-white/90"}`}>{s}</li>
-          ))}
-        </ul>,
-        { id: listId, role: "listbox" },
       )}
     </>
   );

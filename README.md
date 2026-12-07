@@ -4,10 +4,6 @@ A premium, production-oriented **frontend** for Superluxe Chauffeurs (UK luxury 
 service). Black-and-gold cinematic design, full 16-vehicle fleet, a five-step booking
 engine, and integration-ready service abstractions.
 
-> **Latest update:** real hero video, real vehicle photos (5 of 16), reference-inspired hero,
-> clickable manufacturer brand scroller, and an interactive booking calendar with time slots
-> and an unavailable-slot enquiry flow. Full details in **`CHANGELOG.md`**.
-
 This package is the website:
 
 | # | Deliverable | What it is | Where |

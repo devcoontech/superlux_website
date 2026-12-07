@@ -9,6 +9,7 @@ import { enquiryService } from "@/services/enquiryService";
 import { analyticsService } from "@/services/analyticsService";
 import { ApiError } from "@/lib/api";
 import { useCatalogue } from "./FleetProvider";
+import { isEmail } from "@/lib/format";
 
 const SERVICE_OPTIONS = [...SERVICES.map((s) => s.name), "Other / Not sure"].map((n) => ({ value: n, label: n }));
 const input = "bg-bg-2 border border-line rounded px-4 py-3 text-[14.5px] focus:border-gold focus:outline-none w-full";
@@ -26,7 +27,7 @@ export function ContactForm() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const email = String(f.get("email") || ""); const consent = f.get("consent");
-    if (!f.get("name") || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !f.get("phone") || !consent) { setErr("Please complete the required fields and provide consent."); return; }
+    if (!f.get("name") || !isEmail(email) || !f.get("phone") || !consent) { setErr("Please complete the required fields and provide consent."); return; }
     setErr(null); setBusy(true);
     try {
       await enquiryService.submit({

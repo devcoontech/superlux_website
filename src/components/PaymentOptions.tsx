@@ -1,8 +1,7 @@
 "use client";
 import { PAY_OPTION_INFO, type OfferedOption, type PayOption } from "@/services/paymentService";
-import { gbp } from "@/lib/format";
+import { pence } from "@/lib/format";
 
-const pence = (p: number) => gbp(p / 100);
 
 /**
  * The payment choice, in two clearly separate groups: paying by card (a deposit, or the full amount) and spreading

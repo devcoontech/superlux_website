@@ -86,7 +86,6 @@ export async function getAirports(): Promise<ApiAirport[]> {
     return [];
   }
 }
-export const findAirport = (list: ApiAirport[], slug: string) => list.find((a) => a.slug === slug);
 
 /** The published Terms & Conditions (figures filled in from the booking system) and the checkbox wording. */
 export type PublicTerms = { version: string | null; title: string; body: string | null; publishedAt: string | null; checkbox: string };
