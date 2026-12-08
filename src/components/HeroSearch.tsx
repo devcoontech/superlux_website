@@ -79,7 +79,7 @@ export function HeroSearch() {
       </div>
       <form onSubmit={submit} className="grid sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-[1.25fr_1.25fr_1fr_1fr_auto] gap-4 items-end p-5 lg:p-6">
         <Field label="Pickup location" icon={MapPin}>
-          <AddressField value={pickup} point={pickupPoint} onChange={(t, p) => { setPickup(t); setPickupPoint(p); }} airports={airports} placeholder="Address, hotel or airport" className={control} />
+          <AddressField floatingNotes value={pickup} point={pickupPoint} onChange={(t, p) => { setPickup(t); setPickupPoint(p); }} airports={airports} placeholder="Address, hotel or airport" className={control} />
         </Field>
         {tab === "hourly-hire" ? (
           <Field label="Hours required" icon={Clock}>
@@ -87,7 +87,7 @@ export function HeroSearch() {
           </Field>
         ) : (
           <Field label={tab === "airport-transfers" ? "Airport" : "Drop-off location"} icon={tab === "airport-transfers" ? Plane : Flag}>
-            <AddressField value={destination} point={destPoint} onChange={(t, p) => { setDestination(t); setDestPoint(p); }}
+            <AddressField floatingNotes value={destination} point={destPoint} onChange={(t, p) => { setDestination(t); setDestPoint(p); }}
               airports={tab === "airport-transfers" ? airports : []} placeholder={tab === "airport-transfers" ? "Choose an airport" : "Address, hotel or airport"} className={control} />
           </Field>
         )}

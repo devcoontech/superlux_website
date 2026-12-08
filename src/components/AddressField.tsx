@@ -17,10 +17,15 @@ const newSession = () => (typeof crypto !== "undefined" && "randomUUID" in crypt
  * results through our booking API, with our airports first. Choosing one gives the exact point the journey is
  * measured from. If address search is unavailable the customer can type the full address instead (onSearchDown).
  */
-export function AddressField({ value, point, onChange, airports, placeholder, className = "", onSearchDown, invalid }: {
+export function AddressField({ value, point, onChange, airports, placeholder, className = "", onSearchDown, invalid, floatingNotes }: {
   value: string; point: Point | null; onChange: (text: string, point: Point | null) => void; airports: ApiAirport[];
   placeholder?: string; className?: string; onSearchDown?: (down: boolean) => void; invalid?: boolean;
+  /** For a fixed-height box (the home page search): notes float under the box instead of pushing into it. */
+  floatingNotes?: boolean;
 }) {
+  const note = floatingNotes
+    ? "absolute left-0 right-0 top-full mt-2 z-20 rounded-md border border-[#e58a86]/40 bg-[#141416] px-3.5 py-2.5 text-[12.5px] leading-snug shadow-lg"
+    : "text-[12.5px] mt-1.5";
   const { open, setOpen, close, place, triggerRef, popRef, portal } = usePopover<HTMLInputElement>();
   const [places, setPlaces] = useState<Suggestion[]>([]);
   const [loading, setLoading] = useState(false);
@@ -36,7 +41,9 @@ export function AddressField({ value, point, onChange, airports, placeholder, cl
     .filter((a) => !q || point || `${a.name} ${a.code} ${a.address}`.toLowerCase().includes(q) || q.includes(a.code.toLowerCase()))
     .slice(0, q && !point ? 4 : 8).map((a) => ({ kind: "airport", a }));
   const rows: Row[] = point ? [] : [...airportRows, ...places.map((s): Row => ({ kind: "place", s }))];
-  const show = open && !point && (rows.length > 0 || loading);
+  const searchDown = down && !point && value.trim().length >= 3;
+  // In the compact home-page box the "search unavailable" note sits in the dropdown instead of under the field.
+  const show = open && !point && (rows.length > 0 || loading || (!!floatingNotes && searchDown));
 
   // Suggestions while typing (debounced), from the booking API so the map key stays on the server.
   useEffect(() => {
@@ -89,8 +96,8 @@ export function AddressField({ value, point, onChange, airports, placeholder, cl
           onChange={(e) => { onChange(e.target.value, null); setOutside(null); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKey} />
         {point && <Check size={18} aria-label="Address confirmed" className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#3fb27f]" />}
       </div>
-      {outside && point && <p role="alert" className="text-[12.5px] text-[#e58a86] mt-1.5">{outside}</p>}
-      {down && !point && value.trim().length >= 3 && <p className="text-[12.5px] text-[#ecd9b4] mt-1.5">Address search isn&apos;t available right now. Please type the full address, including the postcode.</p>}
+      {outside && point && <p role="alert" className={`${note} text-[#e58a86]`}>{outside}</p>}
+      {searchDown && !floatingNotes && <p className={`${note} text-[#ecd9b4]`}>Address search isn&apos;t available right now. Please type the full address, including the postcode.</p>}
       {show && portal(
         <ul className="relative py-1.5 max-h-[300px] overflow-y-auto pick-scroll">
           {rows.map((r, i) => {
@@ -107,6 +114,12 @@ export function AddressField({ value, point, onChange, airports, placeholder, cl
             );
           })}
           {loading && <li className="px-4 py-2.5 text-[13px] text-muted">Searching addresses…</li>}
+          {floatingNotes && searchDown && !loading && (
+            <li className="flex items-start gap-3 px-4 py-2.5 text-[13px] leading-snug text-muted-2">
+              <MapPin size={16} className="text-gold/70 shrink-0 mt-0.5" />
+              <span>Address suggestions aren&apos;t available right now. Type the full address, including the postcode.</span>
+            </li>
+          )}
         </ul>,
         { id: listId, role: "listbox" },
       )}
