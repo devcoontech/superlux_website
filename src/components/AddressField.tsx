@@ -26,6 +26,8 @@ export function AddressField({ value, point, onChange, airports, placeholder, cl
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(-1);
   const [down, setDown] = useState(false);
+  /** Set when the chosen address is outside the postcodes we serve (Settings > Google APIs > Service area). */
+  const [outside, setOutside] = useState<string | null>(null);
   const session = useRef<string | null>(null);
   const listId = useId();
 
@@ -58,11 +60,13 @@ export function AddressField({ value, point, onChange, airports, placeholder, cl
 
   const choose = async (r: Row) => {
     close();
+    setOutside(null);
     if (r.kind === "airport") { onChange(r.a.address, { lat: r.a.lat, lng: r.a.lng }); return; }
     if (r.s.lat != null && r.s.lng != null) { onChange(r.s.label, { lat: r.s.lat, lng: r.s.lng }); return; }
     try {
-      const d = await api<{ label: string; lat: number; lng: number }>(`/api/public/places/details?id=${encodeURIComponent(r.s.placeId!)}${session.current ? `&session=${session.current}` : ""}`, { cache: "no-store" });
+      const d = await api<{ label: string; lat: number; lng: number; outsideArea?: string }>(`/api/public/places/details?id=${encodeURIComponent(r.s.placeId!)}${session.current ? `&session=${session.current}` : ""}`, { cache: "no-store" });
       onChange(d.label, { lat: d.lat, lng: d.lng });
+      setOutside(d.outsideArea ?? null);
     } catch {
       onChange(r.s.label, null);
     } finally {
@@ -80,11 +84,12 @@ export function AddressField({ value, point, onChange, airports, placeholder, cl
     <>
       <div className="relative">
         <input ref={triggerRef} role="combobox" aria-autocomplete="list" aria-expanded={show} aria-controls={show ? listId : undefined}
-          aria-activedescendant={show && active >= 0 ? `${listId}-${active}` : undefined} aria-invalid={invalid || undefined}
+          aria-activedescendant={show && active >= 0 ? `${listId}-${active}` : undefined} aria-invalid={invalid || (!!outside && !!point) || undefined}
           value={value} placeholder={placeholder} autoComplete="off" className={`${className} ${point ? "pr-11" : ""}`}
-          onChange={(e) => { onChange(e.target.value, null); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKey} />
+          onChange={(e) => { onChange(e.target.value, null); setOutside(null); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKey} />
         {point && <Check size={18} aria-label="Address confirmed" className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#3fb27f]" />}
       </div>
+      {outside && point && <p role="alert" className="text-[12.5px] text-[#e58a86] mt-1.5">{outside}</p>}
       {down && !point && value.trim().length >= 3 && <p className="text-[12.5px] text-[#ecd9b4] mt-1.5">Address search isn&apos;t available right now. Please type the full address, including the postcode.</p>}
       {show && portal(
         <ul className="relative py-1.5 max-h-[300px] overflow-y-auto pick-scroll">
