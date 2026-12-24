@@ -30,7 +30,8 @@ export function VehicleCard({ v, quickView = false }: { v: Vehicle; quickView?: 
     <article className={shell}>
       <div className="relative aspect-[3/2] overflow-hidden shrink-0">
         {quickView
-          ? <button type="button" onClick={() => openModal(v.id)} aria-label={`View ${v.name} details`} className="block w-full h-full"><VehicleMedia v={v} className={media} /></button>
+          // Home page: tapping the photo starts booking this vehicle ("View Details" below still opens the details).
+          ? <Link href={`/book?vehicle=${v.id}`} aria-label={`Book the ${v.name}`} className="block w-full h-full"><VehicleMedia v={v} className={media} /></Link>
           : <Link href={`/fleet/${v.id}`} aria-label={`View ${v.name} details`} className="block w-full h-full"><VehicleMedia v={v} className={media} /></Link>}
       </div>
       <div className="p-5 lg:p-6 flex flex-col flex-1">

@@ -4,10 +4,10 @@
 // than stated, so no policy is invented (WEB-05).
 export const FAQS: Record<string, { q: string; a: string }[]> = {
   Bookings: [
-    { q: "How do I book a chauffeur with Superluxe?", a: "Book online through our step-by-step booking flow, request a quotation through the contact form, or call us on 0203 745 5540. Choose your service, enter your journey details, select a vehicle and confirm." },
+    { q: "How do I book a chauffeur with Superluxe?", a: "Book online through our step-by-step booking flow, request a quotation through the contact form, or call us on 0203 745 5540. Choose your vehicle, enter your journey details and confirm. To book for today, please call us; same-day bookings are subject to availability." },
     { q: "How far in advance should I book?", a: "We recommend booking as early as possible to secure your preferred vehicle, especially for weddings, events and busy travel periods. For short-notice journeys, call us and we will tell you what is available." },
     { q: "Can I book on behalf of someone else?", a: "Yes. During checkout you can indicate you are booking for another passenger and provide their details along with any instructions for the chauffeur." },
-    { q: "What details do you need from me?", a: "Your name, email and phone number, the pick-up and drop-off locations, the date and time, and the vehicle you would like. For hourly hire, tell us how many hours you need. Flight details and any special requests help us plan the journey." },
+    { q: "What details do you need from me?", a: "Your name, email and phone number, the pick-up location, the date and time, and the vehicle you would like. For As Directed (hourly) hire we need the number of hours and no destination; other journeys also need a drop-off. Flight details and any special requests help us plan the journey." },
     { q: "Can I add stops to my journey?", a: "Yes. Add stops when you enter your journey details, or tell us your itinerary in the additional information field and we will plan the route around it." },
     { q: "Where do you operate?", a: "We provide chauffeur-driven travel across London and the wider UK. For journeys further afield or multi-day itineraries, send us your plans and we will prepare a tailored quotation." },
   ],

@@ -17,12 +17,12 @@ export type Quote = {
   service: { slug: string; title: string; pricingBasis: string };
   vehicle: { slug: string; name: string; availabilityMode: "instant" | "subject" | "on_request" };
   available: boolean; legs: QuoteLeg[]; subtotalPence: number; discountPence: number; taxPence: number; tax: { enabled: boolean; label: string };
-  totalPence: number; depositDuePence: number; paymentMode: "full" | "deposit"; includedMiles: number;
+  totalPence: number; depositDuePence: number; paymentMode: "full" | "deposit"; includedMiles: number; includedMilesPerHour: number;
 };
 export type BookingLeg = {
   ref: string; leg: "outbound" | "return" | null; status: string; startAt: string; endAt: string; hours: number; pickup: string | null; dropoff: string | null;
   stops: string | null; pickupDetails?: string | null; dropoffDetails?: string | null; flightNumber: string | null; terminal: string | null; passengers: number | null; largeBags: number | null; smallBags: number | null;
-  childSeats: number | null; routeMiles: number | null; chauffeur: string | null; dispatchStatus: string; totalPence: number;
+  childSeats: number | null; includedMiles?: number | null; routeMiles: number | null; chauffeur: string | null; dispatchStatus: string; totalPence: number;
 };
 export type BookingView = {
   reference: string; status: string; paymentStatus: string; createdAt: string;
@@ -51,7 +51,7 @@ export function journeyOf(b: BookingState) {
   const hourly = isHourly(b);
   return {
     service: b.service, vehicle: b.vehicle, journeyType: isReturn(b) ? "return" : "one_way",
-    pickup: b.pickup.trim(), dropoff: hourly ? null : b.dest.trim() || null, stops: stopsText(b) || null,
+    pickup: b.pickup.trim(), dropoff: hourly ? null : b.dest.trim() || null, stops: hourly ? null : stopsText(b) || null,
     // Chosen stops are measured into the route (and its mileage); typed ones are passed on to staff in the text above.
     stopPoints: hourly ? [] : b.stopList.flatMap((s) => (s.point && s.text.trim() ? [{ address: s.text.trim(), lat: s.point.lat, lng: s.point.lng }] : [])),
     pickupPoint: b.pickupPoint, dropoffPoint: hourly ? null : b.destPoint,

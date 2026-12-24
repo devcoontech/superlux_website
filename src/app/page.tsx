@@ -20,6 +20,7 @@ import { CtaBanner } from "@/components/ui";
 import { FaqAccordion } from "@/components/FaqAccordion";
 import { BookingStepsSection } from "@/components/DetailSections";
 import { ReviewsSection } from "@/components/Reviews";
+import { SameDayCall } from "@/components/SameDayCall";
 
 
 export const metadata: Metadata = pageMeta({
@@ -57,6 +58,8 @@ export default async function Home() {
           <div className="relative -mt-[96px]"><HeroSearch /></div>
         </div>
       </section>
+
+      <div className="container-x pb-10 lg:pb-12"><SameDayCall config={CONFIG} /></div>
 
       <BrandScroller />
 
@@ -112,7 +115,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <div className="bg-bg-2"><BookingStepsSection title="Book in four simple steps" bookHref="/book" /></div>
+      <div className="bg-bg-2"><BookingStepsSection title="Book in three quick steps" bookHref="/book" /></div>
 
       {/* Luxury fleet, over a darkened showroom photo */}
       <section className="section relative overflow-hidden">

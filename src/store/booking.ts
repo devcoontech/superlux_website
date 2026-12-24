@@ -34,7 +34,7 @@ export interface BookingState {
 }
 
 const initial = {
-  step: 1, service: "", journeyType: "one-way",
+  step: 1, service: "hourly-hire", journeyType: "one-way",
   pickup: "", pickupPc: "", dest: "", destPc: "", stopList: [] as BookingState["stopList"],
   pickupPoint: null as { lat: number; lng: number } | null, destPoint: null as { lat: number; lng: number } | null,
   pickupDetails: "", destDetails: "", addressSearchDown: false, termsAccepted: false,
@@ -54,8 +54,8 @@ export const useBooking = create<BookingState>()(
       set: (patch) => set(patch),
       reset: () => set(initial),
     }),
-    // Version 4: stops chosen from the address search; an older saved session starts afresh.
-    { name: "slx_booking", version: 4, migrate: () => ({ ...initial }) as unknown as BookingState, storage: createJSONStorage(() => sessionStorage) }
+    // Version 5: a three-step flow with As Directed as the default; an older saved session starts afresh.
+    { name: "slx_booking", version: 5, migrate: () => ({ ...initial }) as unknown as BookingState, storage: createJSONStorage(() => sessionStorage) }
 
   )
 );

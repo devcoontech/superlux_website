@@ -25,7 +25,7 @@ export type PublicConfig = {
   /** Category photos uploaded in Dashboard > Settings; null = the standard photo. */
   categoryImages?: Partial<Record<string, string | null>>;
   booking: { timezone: string; openHour: number; closeHour: number; minLeadHours: number; requireApproval: boolean; cancellationFreeHours: number; today: string; slotIntervalMinutes?: number };
-  pricing: { includedMiles: number; excessMilePence: number; transferMinHours: number; mileageAllowanceScope?: "booking" | "journey"; showHourlyRates?: boolean };
+  pricing: { includedMilesPerHour: number; excessMilePence: number; transferMinHours: number; showHourlyRates?: boolean };
   waiting?: { graceMinutes: number; blockMinutes: number; blockRateBp: number };
   payment: { mode: "full" | "deposit"; depositPercentBp: number; options?: PayOptions; checkoutHoldMinutes?: number };
 };

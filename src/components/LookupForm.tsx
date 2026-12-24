@@ -38,7 +38,7 @@ export function LookupForm() {
   };
   return (
     <div>
-      {paid && <div className="flex gap-3 p-4 rounded border border-[rgba(63,178,127,.4)] text-[#bfe8d3] text-[13px] mb-7"><CheckCircle size={18} className="shrink-0 mt-0.5" /><div><b>Thank you, your payment was received.</b> Your booking is confirmed as soon as it shows here, which can take a minute. You&apos;ll also get a receipt by email. Enter your email address below to see it.</div></div>}
+      {paid && <div className="flex gap-3 p-4 rounded border border-[rgba(63,178,127,.4)] text-[#bfe8d3] text-[13px] mb-7"><CheckCircle size={18} className="shrink-0 mt-0.5" /><div><b>Thank you. We&apos;re confirming your payment.</b> Your booking is confirmed once it shows here as paid, which can take a minute, and you&apos;ll get a receipt by email. Please don&apos;t pay again. Enter your email address below to check.</div></div>}
       {returned === "cancelled" && <div className="flex gap-3 p-4 rounded border border-[#e0a53a]/40 text-[#ecd9b4] text-[13px] mb-7"><AlertTriangle size={18} className="shrink-0 mt-0.5" /><div><b>Payment not completed.</b> Your booking isn&apos;t confirmed until it&apos;s paid. Enter your email address below to pay, or choose another way to pay.</div></div>}
       {returned === "failed" && <div role="alert" className="flex gap-3 p-4 rounded border border-[#d9534f]/40 text-[#ffb3ae] text-[13px] mb-7"><AlertTriangle size={18} className="shrink-0 mt-0.5" /><div><b>The payment didn&apos;t go through.</b> No booking is confirmed without payment. Please try again below, or choose another way to pay.</div></div>}
       <form onSubmit={onSubmit} noValidate>

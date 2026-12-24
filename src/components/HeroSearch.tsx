@@ -7,11 +7,12 @@ import { AddressField, type Point } from "./AddressField";
 import { useCatalogue } from "./FleetProvider";
 import { VEHICLE_TYPES } from "@/data/fleet";
 import { useBooking, type BookingState } from "@/store/booking";
+import { firstOnlineDate } from "@/lib/business";
 
 const TABS = [
-  { id: "point-to-point", label: "Point-to-Point", icon: Route },
+  { id: "hourly-hire", label: "As Directed", icon: Clock },
   { id: "airport-transfers", label: "Airport", icon: Plane },
-  { id: "hourly-hire", label: "By the Hour", icon: Clock },
+  { id: "point-to-point", label: "Point-to-Point", icon: Route },
 ] as const;
 const HOURS = [2, 3, 4, 6, 8, 10, 12];
 const control = "w-full min-w-0 bg-transparent text-[15px] text-white outline-none focus-visible:outline-none placeholder:text-muted-2";
@@ -34,7 +35,7 @@ const TYPE_OPTIONS = [{ value: "", label: "All types" }, ...VEHICLE_TYPES.map((t
 export function HeroSearch() {
   const router = useRouter();
   const setBooking = useBooking((s) => s.set);
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("point-to-point");
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("hourly-hire");
   const { airports } = useCatalogue();
   const [pickup, setPickup] = useState("");
   const [pickupPoint, setPickupPoint] = useState<Point | null>(null);
@@ -45,12 +46,8 @@ export function HeroSearch() {
   const [type, setType] = useState("");
   const [minDate, setMinDate] = useState<string>();
 
-  // Set after mount so the server and browser render the same markup.
-  useEffect(() => {
-    const now = new Date();
-    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-    setMinDate(local.toISOString().slice(0, 10));
-  }, []);
+  // Set after mount so the server and browser render the same markup. Today is booked by phone.
+  useEffect(() => setMinDate(firstOnlineDate()), []);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -63,6 +60,8 @@ export function HeroSearch() {
       if (tab === "airport-transfers") patch.airport = destination;
     }
     if (date) { patch.date = date; patch.time = ""; patch.slotState = ""; }
+    // A finished booking is cleared first, or opening the booking page would discard what was just entered.
+    if (useBooking.getState().reference) useBooking.getState().reset();
     setBooking(patch);
     router.push(`/fleet?search=1${type ? `&type=${type}` : ""}`);
   };

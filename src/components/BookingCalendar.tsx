@@ -1,16 +1,17 @@
 "use client";
 import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle, ChevronLeft, ChevronRight, Calendar as CalIcon, ArrowRight } from "@/components/icons";
+import { AlertTriangle, CheckCircle, ArrowRight } from "@/components/icons";
 import { useBooking } from "@/store/booking";
-import { slotService, fmtDate, type Slot, type SlotState } from "@/services/slotService";
+import { slotService, fmtDate, type Slot } from "@/services/slotService";
 import { enquiryService } from "@/services/enquiryService";
 import { isHourly } from "@/services/bookingService";
 import { ApiError } from "@/lib/api";
-import { DatePicker, TimePicker } from "./Pickers";
+import { DatePicker, Select, TimePicker } from "./Pickers";
+import { businessPhone, firstOnlineDate } from "@/lib/business";
 import { useCatalogue } from "./FleetProvider";
 import { isEmail } from "@/lib/format";
 
-const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const picker = "w-full bg-bg-3 border border-white/15 rounded-lg px-4 h-12 text-[15px] text-white";
 const input = "bg-bg-3 border border-white/15 rounded px-4 py-3 text-[14.5px] focus:border-gold focus:outline-none w-full";
 
 /** The vehicle's diary for the chosen day, from the booking system. Re-checked when the car, day or length changes. */
@@ -50,74 +51,34 @@ export function BookingCalendar() {
     else if (st !== b.slotState) b.set({ slotState: st });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day.slots]);
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const sel = b.date ? new Date(b.date + "T00:00:00") : null;
-  const [view, setView] = useState(() => (sel ? { y: sel.getFullYear(), m: sel.getMonth() } : { y: today.getFullYear(), m: today.getMonth() }));
-  const [enquiry, setEnquiry] = useState<{ date: string; time: string } | null>(null);
+  const [enquiry, setEnquiry] = useState(false);
+  const open = (day.slots ?? []).filter((s) => s.state === "available" || s.state === "manual");
+  const { phone, href } = businessPhone(config);
 
-  const monthName = new Date(view.y, view.m, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
-  const startDow = (new Date(view.y, view.m, 1).getDay() + 6) % 7;
-  const days = new Date(view.y, view.m + 1, 0).getDate();
-  const prevDisabled = view.y < today.getFullYear() || (view.y === today.getFullYear() && view.m <= today.getMonth());
-
-  const pickDate = (ds: string) => b.set({ date: ds, time: "", slotState: "" });
-  const pickSlot = (t: string, st: SlotState) => {
-    if (st === "booked" || st === "unavailable") { setEnquiry({ date: b.date, time: t }); return; }
-    b.set({ time: t, slotState: st });
-  };
-
-  if (enquiry) return <SlotEnquiry info={enquiry} onBack={() => setEnquiry(null)} />;
+  if (enquiry) return <SlotEnquiry info={{ date: b.date, time: b.time }} onBack={() => setEnquiry(false)} />;
 
   return (
-    <div className="cal-wrap">
-      <div className="cal">
-        <div className="flex items-center justify-between mb-3">
-          <button type="button" disabled={prevDisabled} onClick={() => setView((v) => ({ y: v.m === 0 ? v.y - 1 : v.y, m: v.m === 0 ? 11 : v.m - 1 }))} className="w-9 h-9 border border-line rounded text-gold flex items-center justify-center disabled:opacity-30" aria-label="Previous month"><ChevronLeft size={16} /></button>
-          <b className="text-sm">{monthName}</b>
-          <button type="button" onClick={() => setView((v) => ({ y: v.m === 11 ? v.y + 1 : v.y, m: v.m === 11 ? 0 : v.m + 1 }))} className="w-9 h-9 border border-line rounded text-gold flex items-center justify-center" aria-label="Next month"><ChevronRight size={16} /></button>
+    <>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <div className="flex flex-col gap-2 min-w-0">
+          <span className="field-label">Date <span className="text-gold">*</span></span>
+          <DatePicker className={picker} ariaLabel="Pick-up date" min={firstOnlineDate(config?.booking.timezone)} value={b.date} onChange={(v) => b.set({ date: v, time: "", slotState: "" })} />
         </div>
-        <div className="grid grid-cols-7 gap-1 mb-1.5">{DOW.map((d) => <span key={d} className="text-center text-[10px] text-muted-2">{d}</span>)}</div>
-        <div className="grid grid-cols-7 gap-1">
-          {Array.from({ length: startDow }).map((_, i) => <span key={"e" + i} />)}
-          {Array.from({ length: days }).map((_, i) => {
-            const d = i + 1; const dt = new Date(view.y, view.m, d); const ds = fmtDate(dt); const past = dt < today;
-            return <button key={ds} type="button" disabled={past} onClick={() => pickDate(ds)} className={`cal-cell ${b.date === ds ? "sel" : ""}`} aria-label={ds}>{d}</button>;
-          })}
+        <div className="flex flex-col gap-2 min-w-0">
+          <span className="field-label">Time <span className="text-gold">*</span></span>
+          <Select className={picker} ariaLabel="Pick-up time" value={b.time}
+            placeholder={!b.date ? "Choose a date first" : day.loading && !day.slots ? "Checking availability…" : open.length ? "Select time" : "No times free"}
+            options={open.map((s) => ({ value: s.time, label: s.state === "manual" ? `${s.time} (on request)` : s.time }))}
+            onChange={(t) => b.set({ time: t, slotState: open.find((s) => s.time === t)?.state ?? "" })} />
         </div>
       </div>
-      <div>
-        {!b.date ? (
-          <div className="min-h-[200px] flex flex-col items-center justify-center gap-3 text-muted border border-dashed border-white/20 rounded-lg text-center p-5"><CalIcon size={28} className="text-gold/50" /><span>Select a date to see available pickup times.</span></div>
-        ) : (
-          <>
-            <div className="flex items-center justify-between gap-3 mb-3">
-              <b className="h-serif text-lg">{new Date(b.date + "T00:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</b>
-              {vehicle && <span className="text-[12.5px] text-muted text-right">Availability for the <span className="text-white">{vehicle.name}</span></span>}
-            </div>
-            <div className="flex gap-4 flex-wrap mb-3.5 text-[11.5px] text-muted">
-              <span className="inline-flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm" style={{ background: "#3fb27f" }} /> Available</span>
-              <span className="inline-flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm" style={{ background: "#e0a53a" }} /> On request</span>
-              <span className="inline-flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm" style={{ background: "#7c7c7c" }} /> Booked</span>
-            </div>
-            {day.loading && !day.slots && <p className="text-muted text-[13.5px] py-6 text-center">Checking availability…</p>}
-            {day.error && <p role="alert" className="text-[#ff8a85] text-[13.5px] py-3">{day.error}</p>}
-            <div className="slot-grid" role="listbox" aria-label="Pick-up times">
-              {(day.slots ?? []).flatMap((s, i, all) => {
-                const hour = s.time.slice(0, 2);
-                const h = Number(hour);
-                const head = i === 0 || all[i - 1].time.slice(0, 2) !== hour ? [<span key={`h${hour}`} className="slot-hour">{h % 12 || 12}{h < 12 ? "am" : "pm"}</span>] : [];
-                const seld = b.time === s.time;
-                const cls = s.state === "booked" || s.state === "unavailable" ? "booked" : seld ? "sel" : "";
-                const label = s.state === "booked" ? "Booked" : s.state === "unavailable" ? "Call us" : s.state === "manual" ? "On request" : "Available";
-                const col = s.state === "manual" ? "text-[#e0a53a]" : s.state === "available" ? "text-[#3fb27f]" : "text-muted-2";
-                return [...head, <button key={s.time} type="button" role="option" aria-selected={seld} onClick={() => pickSlot(s.time, s.state)} className={`slot ${cls} ${s.state === "manual" ? "border-[rgba(224,165,58,.4)]" : ""}`}><span className="text-sm font-semibold">{s.time}</span><small className={seld ? "text-black/70" : col}>{label}</small></button>];
-              })}
-            </div>
-            {b.slotState === "manual" && <div className="flex gap-3 p-4 rounded border border-[#e0a53a]/40 text-[#ecd9b4] text-[13px] mt-4"><AlertTriangle size={18} className="shrink-0 mt-0.5" /><div>This time needs manual confirmation. You can continue, but it will be submitted as a request and no payment is taken until our team confirms.</div></div>}
-          </>
-        )}
-      </div>
-    </div>
+      {day.error && <p role="alert" className="text-[#ff8a85] text-[13.5px] mt-2">{day.error}</p>}
+      <p className="text-muted text-[13px] mt-3">
+        Booking for today? Call <a href={href} className="text-gold font-semibold">{phone}</a> (subject to availability).
+        {b.date && <> Time not listed? <button type="button" onClick={() => setEnquiry(true)} className="text-gold font-semibold underline">Ask us</button>.</>}
+      </p>
+      {b.slotState === "manual" && <div className="flex gap-3 p-4 rounded border border-[#e0a53a]/40 text-[#ecd9b4] text-[13px] mt-3"><AlertTriangle size={18} className="shrink-0 mt-0.5" /><div>This time needs manual confirmation. You can continue, but it will be submitted as a request and no payment is taken until our team confirms.</div></div>}
+    </>
   );
 }
 
@@ -157,7 +118,7 @@ function SlotEnquiry({ info, onBack }: { info: { date: string; time: string }; o
   };
   return (
     <div>
-      <div className="flex gap-3 p-4 rounded border border-[#e0a53a]/40 text-[#ecd9b4] text-[13px] mb-5"><AlertTriangle size={18} className="shrink-0 mt-0.5" /><div><b>Your selected time is currently unavailable.</b> Please submit your details and our team will contact you to discuss alternative arrangements.</div></div>
+      <div className="flex gap-3 p-4 rounded border border-[#e0a53a]/40 text-[#ecd9b4] text-[13px] mb-5"><AlertTriangle size={18} className="shrink-0 mt-0.5" /><div><b>Need another time?</b> Send us your details and our team will contact you to arrange it.</div></div>
       <div className="grid sm:grid-cols-2 gap-4">
         <label className="flex flex-col gap-2"><span className="field-label">Full name <span className="text-gold">*</span></span><input className={input} value={f.name} onChange={(e) => up("name", e.target.value)} /></label>
         <label className="flex flex-col gap-2"><span className="field-label">Email <span className="text-gold">*</span></span><input type="email" className={input} value={f.email} onChange={(e) => up("email", e.target.value)} /></label>

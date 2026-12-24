@@ -114,7 +114,7 @@ export function BookingStepsSection({ title, bookHref }: { title: string; bookHr
     <section className="py-20 lg:py-28">
       <div className="container-x">
         <SectionHead eyebrow="How It Works" title={title} sub="Choose your car, pick a time it's available and leave the driving to us." />
-        <ol className="grid sm:grid-cols-2 lg:grid-cols-4 gap-8">
+        <ol className="grid sm:grid-cols-3 gap-8">
           {BOOKING_STEPS.map((s, i) => (
             <li key={s.title} className="list-none">
               <Reveal className="border-t border-gold/40 pt-6">

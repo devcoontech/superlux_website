@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, ArrowRight, ArrowUpDown, Briefcase, Check, CheckCircle, ChevronDown, ChevronLeft, Clock, Gem, Info, Lock, Luggage, MapPin, Minus, Pencil, Phone, Plane, Plus, Presentation, Route, Champagne, Users, X, type IconType } from "@/components/icons";
+import { AlertCircle, ArrowRight, ArrowUpDown, Briefcase, Check, CheckCircle, ChevronDown, ChevronLeft, Clock, Info, Lock, Luggage, MapPin, Minus, Pencil, Phone, Plus, Route, Users, X } from "@/components/icons";
 import { useBooking, type BookingState } from "@/store/booking";
 import { VEHICLE_TYPES, type Vehicle } from "@/data/fleet";
 import { SERVICES } from "@/data/services";
@@ -14,7 +14,8 @@ import { EMAIL_REQUIRED } from "@/schemas/booking";
 import { gbp, AVAIL_META, pence, isEmail } from "@/lib/format";
 import { ApiError } from "@/lib/api";
 import { BookingCalendar } from "./BookingCalendar";
-import { DatePicker, TimePicker } from "./Pickers";
+import { DatePicker, Select, TimePicker } from "./Pickers";
+import { firstOnlineDate } from "@/lib/business";
 import { AddressField } from "./AddressField";
 import { VehicleMedia } from "./VehicleArt";
 import { useCatalogue } from "./FleetProvider";
@@ -23,9 +24,8 @@ import { ONLINE_OPTIONS, offeredFor } from "@/services/paymentService";
 import { useSession } from "@/services/accountService";
 import type { PublicConfig } from "@/lib/catalogue";
 
-const STEPS = ["Vehicle", "Journey", "Extras", "Your Details", "Review"];
+const STEPS = ["Vehicle", "Journey", "Confirm"];
 const LAST = STEPS.length;
-const SERVICE_ICONS: Record<string, IconType> = { Plane, Route, Clock, Briefcase, Champagne, Gem, Presentation, "airport-transfers": Plane, "point-to-point": Route, "hourly-hire": Clock, corporate: Briefcase, events: Champagne, weddings: Gem, roadshows: Presentation };
 
 const input = "w-full bg-bg-3 border border-white/15 rounded-lg px-4 h-12 text-[15px] text-white placeholder:text-muted-2 focus:border-gold focus:outline-none";
 const textarea = "w-full bg-bg-3 border border-white/15 rounded-lg px-4 py-3 text-[15px] text-white placeholder:text-muted-2 focus:border-gold focus:outline-none";
@@ -42,6 +42,7 @@ function journeyErrors(b: BookingState): Errors {
   else if (!isHourly(b) && !b.destPoint && !b.addressSearchDown) e.dest = "Please choose your drop-off address from the suggestions.";
   if (!isHourly(b) && !b.addressSearchDown && b.stopList.some((s) => s.text.trim() && !s.point)) e.stops = "Please choose each stop from the suggestions, so that it is included in your route and mileage.";
   if (!b.date || !b.time) e.when = "Please choose a date and pick-up time.";
+  else if (b.date < firstOnlineDate()) e.when = "To book for today, please call us. Same-day bookings are subject to availability.";
   if (isReturn(b)) {
     if (!b.returnDate || !b.returnTime) e.ret = "Please choose your return date and time.";
     else if (b.date && `${b.returnDate}T${b.returnTime}` <= `${b.date}T${b.time || "00:00"}`) e.ret = "Your return must be after your pick-up.";
@@ -52,16 +53,12 @@ function stepErrors(b: BookingState): Errors {
   switch (b.step) {
     case 1: return b.vehicle ? {} : { vehicle: "Please choose a vehicle to continue." };
     case 2: return journeyErrors(b);
-    case 4: {
+    case 3: {
       const e: Errors = {};
       if (!b.name.trim()) e.name = "Please enter the lead passenger's name.";
       const emailOk = isEmail(b.email);
       if (EMAIL_REQUIRED ? !emailOk : b.email && !emailOk) e.email = "Please enter a valid email address.";
       if (!b.phone.trim()) e.phone = "Please enter a mobile number.";
-      return e;
-    }
-    case 5: {
-      const e: Errors = {};
       if (!b.consent) e.consent = "Please give your consent so that we can process this booking.";
       if (!b.termsAccepted) e.terms = "Please read and accept our Terms & Conditions to continue.";
       return e;
@@ -141,7 +138,7 @@ export function BookingWizard() {
       const patch: Partial<BookingState> = {};
       if (vehicle && getVehicle(vehicle)) Object.assign(patch, { vehicle, slotState: "" });
       const known = services.length ? services.some((x) => x.slug === service) : SERVICES.some((x) => x.id === service);
-      if (service) patch.service = known ? service : "point-to-point";
+      if (service) patch.service = known ? service : "hourly-hire";
       const merged = { ...current, ...patch };
       patch.step = !merged.vehicle ? 1 : Object.keys(journeyErrors(merged)).length ? 2 : 3;
       current.set(patch);
@@ -161,7 +158,7 @@ export function BookingWizard() {
   }, [b.step, b.reference, mounted]);
 
   if (!mounted) return <p className="text-muted">Loading booking…</p>;
-  if (b.reference) return <Confirmation b={b} />;
+  if (b.reference) return <div ref={top} className="scroll-mt-28"><Confirmation b={b} /></div>;
   return (
     <QuoteCtx.Provider value={live}>
       <div ref={top} className="scroll-mt-28">
@@ -210,6 +207,7 @@ function Panel({ b }: { b: BookingState }) {
   const q = useQuote();
   const v = getVehicle(b.vehicle);
   const errors = stepErrors(b);
+  if (needsQuote(b, v)) delete errors.terms;
   const shown = tried ? errors : {};
 
   const next = async () => {
@@ -265,9 +263,7 @@ function Panel({ b }: { b: BookingState }) {
     <div className="min-w-0 rounded-lg border border-line bg-bg-2 p-5 sm:p-7 lg:p-9">
       {b.step === 1 && <StepVehicle b={b} e={shown} />}
       {b.step === 2 && <StepJourney b={b} e={shown} />}
-      {b.step === 3 && <StepExtras b={b} />}
-      {b.step === 4 && <StepDetails b={b} e={shown} />}
-      {b.step === 5 && <StepReview b={b} e={shown} />}
+      {b.step === 3 && <StepConfirm b={b} e={shown} />}
       {tried && Object.keys(errors).length > 0 && <p role="alert" className="flex items-center gap-2 text-[#ff8a85] text-[14px] mt-6"><AlertCircle size={16} className="shrink-0" /> Please check the highlighted details above.</p>}
       {failure && <p role="alert" className="flex items-start gap-2 text-[#ff8a85] text-[14px] mt-6"><AlertCircle size={16} className="shrink-0 mt-0.5" /> {failure}</p>}
       <div className="flex flex-col-reverse sm:flex-row sm:justify-between gap-3 mt-7 pt-6 border-t border-line">
@@ -295,22 +291,23 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function useServiceList() {
   const { services } = useCatalogue();
   return services.length
-    ? services.map((s) => ({ id: s.slug, name: s.title, icon: s.icon, allowReturn: s.allowReturn }))
-    : SERVICES.map((s) => ({ id: s.id, name: s.name, icon: s.icon, allowReturn: s.id !== "hourly-hire" }));
+    ? [...services].sort((a, b) => Number(b.slug === "hourly-hire") - Number(a.slug === "hourly-hire")).map((s) => ({ id: s.slug, name: s.title, allowReturn: s.allowReturn }))
+    : SERVICES.map((s) => ({ id: s.id, name: s.id === "hourly-hire" ? "As Directed" : s.name, allowReturn: s.id !== "hourly-hire" }));
 }
 
 function StepJourney({ b, e }: { b: BookingState; e: Errors }) {
   const hourly = isHourly(b); const airport = b.service === "airport-transfers";
-  const { getVehicle, services, airports } = useCatalogue();
+  const { getVehicle, services, airports, config } = useCatalogue();
   const list = useServiceList();
   const v = getVehicle(b.vehicle);
+  const perHour = config?.pricing.includedMilesPerHour;
   const minHours = services.find((s) => s.slug === "hourly-hire")?.minHours ?? 2;
   const returnable = list.find((s) => s.id === b.service)?.allowReturn ?? !hourly;
   return (
     <>
-      <Head title="Where are you going?" sub="Tell us about your journey and when you'd like to travel." />
+      <Head title={hourly ? "When and where?" : "Where are you going?"} sub={hourly ? "As Directed: your chauffeur stays with you for the hours you book. No destination needed." : "Tell us about your journey and when you'd like to travel."} />
       {v && (
-        <div className="flex items-center gap-4 rounded-lg border border-gold/30 bg-gold/[0.04] p-2.5 pr-4 mb-7">
+        <div className="flex items-center gap-4 rounded-lg border border-gold/30 bg-gold/[0.04] p-2.5 pr-4 mb-6">
           <div className="w-[96px] sm:w-[120px] aspect-[4/3] rounded-md overflow-hidden shrink-0"><VehicleMedia v={v} /></div>
           <div className="min-w-0 flex-1">
             <span className="text-[11px] font-bold tracking-[0.16em] uppercase text-gold">Your vehicle</span>
@@ -320,59 +317,65 @@ function StepJourney({ b, e }: { b: BookingState; e: Errors }) {
           <button type="button" onClick={() => b.set({ step: 1 })} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-gold hover:underline shrink-0"><Pencil size={13} /> Change</button>
         </div>
       )}
-      <Section title="Service">
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5">
-          {list.map((s) => { const Icon = SERVICE_ICONS[s.icon ?? ""] || SERVICE_ICONS[s.id] || Route; const on = b.service === s.id;
-            return <button key={s.id} type="button" aria-pressed={on} onClick={() => b.set({ service: s.id, ...(s.id === "hourly-hire" && b.duration < minHours ? { duration: minHours } : {}) })} className={`flex items-center gap-2.5 rounded-lg border px-3 py-3 text-left transition-colors ${selected(on)}`}><Icon size={18} className="text-gold shrink-0" /><span className="text-[13.5px] font-semibold leading-tight text-white">{s.name}</span></button>; })}
+      <div className="space-y-5 mb-7">
+        <div className="flex flex-col gap-2">
+          <span className="field-label">Type of booking</span>
+          <Select className={`${input} flex items-center justify-between`} ariaLabel="Type of booking" value={b.service} options={list.map((s) => ({ value: s.id, label: s.name }))}
+            onChange={(id) => b.set({ service: id, ...(id === "hourly-hire" && b.duration < minHours ? { duration: minHours } : {}) })} />
+          <Err text={e.service} />
         </div>
-        <div className="mt-2"><Err text={e.service} /></div>
-      </Section>
 
-      {!hourly && returnable && (
-        <Section title="Trip type">
+        {!hourly && returnable && (
           <div className="inline-flex rounded-lg border border-white/15 p-1 bg-bg-3">
             {([["one-way", "One way"], ["return", "Return"]] as const).map(([id, name]) => <button key={id} type="button" aria-pressed={b.journeyType === id} onClick={() => b.set({ journeyType: id })} className={`px-5 h-10 rounded-md text-[14px] font-semibold transition-colors ${b.journeyType === id ? "bg-gold text-black" : "text-white hover:text-gold"}`}>{name}</button>)}
           </div>
-        </Section>
-      )}
+        )}
 
-      <Section title="Route">
-        <div className="space-y-3">
-          <Field label="Pick-up address" req error={e.pickup}>
-            <AddressField className={input} airports={airports} placeholder="Start typing an address, hotel or airport" value={b.pickup} point={b.pickupPoint} invalid={!!e.pickup}
-              onChange={(text, point) => b.set({ pickup: text, pickupPoint: point })} onSearchDown={(d) => b.set({ addressSearchDown: d })} />
-            <input className={`${input} mt-2`} placeholder="Building name, flat number or pick-up instructions (optional)" maxLength={300} value={b.pickupDetails} onChange={(x) => b.set({ pickupDetails: x.target.value })} />
-          </Field>
-          {!hourly && <div className="flex justify-end -my-1"><button type="button" onClick={() => b.set({ pickup: b.dest, dest: b.pickup, pickupPoint: b.destPoint, destPoint: b.pickupPoint, pickupDetails: b.destDetails, destDetails: b.pickupDetails })} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-white hover:text-gold"><ArrowUpDown size={14} className="text-gold" /> Swap</button></div>}
-          {!hourly && (
+        <Field label="Pick-up location" req error={e.pickup}>
+          <AddressField className={input} airports={airports} placeholder="Start typing an address, hotel or airport" value={b.pickup} point={b.pickupPoint} invalid={!!e.pickup}
+            onChange={(text, point) => b.set({ pickup: text, pickupPoint: point })} onSearchDown={(d) => b.set({ addressSearchDown: d })} />
+          <input className={`${input} mt-2`} placeholder="Building name, flat number or pick-up instructions (optional)" maxLength={300} value={b.pickupDetails} onChange={(x) => b.set({ pickupDetails: x.target.value })} />
+        </Field>
+        {!hourly && (
+          <>
+            <div className="flex justify-end -my-3"><button type="button" onClick={() => b.set({ pickup: b.dest, dest: b.pickup, pickupPoint: b.destPoint, destPoint: b.pickupPoint, pickupDetails: b.destDetails, destDetails: b.pickupDetails })} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-white hover:text-gold"><ArrowUpDown size={14} className="text-gold" /> Swap</button></div>
             <Field label="Drop-off address" req error={e.dest}>
               <AddressField className={input} airports={airports} placeholder="Start typing an address, hotel or airport" value={b.dest} point={b.destPoint} invalid={!!e.dest}
                 onChange={(text, point) => b.set({ dest: text, destPoint: point })} onSearchDown={(d) => b.set({ addressSearchDown: d })} />
               <input className={`${input} mt-2`} placeholder="Building name, flat number or drop-off instructions (optional)" maxLength={300} value={b.destDetails} onChange={(x) => b.set({ destDetails: x.target.value })} />
             </Field>
-          )}
-          {b.stopList.map((s, i) => {
-            const put = (patch: Partial<typeof s> | null) => b.set({ stopList: patch ? b.stopList.map((x, j) => (j === i ? { ...x, ...patch } : x)) : b.stopList.filter((_, j) => j !== i) });
-            return (
-              <Field key={i} label={`Stop ${i + 1}${hourly ? "" : " (added to your route and mileage)"}`} error={i === 0 ? e.stops : undefined}>
-                <div className="flex items-start gap-2">
-                  <div className="flex-1 min-w-0"><AddressField className={input} airports={airports} placeholder="Start typing the address of the stop" value={s.text} point={s.point} invalid={!!e.stops && !!s.text.trim() && !s.point}
-                    onChange={(text, point) => put({ text, point })} onSearchDown={(d) => b.set({ addressSearchDown: d })} /></div>
-                  <button type="button" aria-label={`Remove stop ${i + 1}`} onClick={() => put(null)} className="h-12 w-12 shrink-0 flex items-center justify-center rounded-lg border border-white/15 text-white hover:text-gold hover:border-gold"><X size={16} /></button>
-                </div>
-              </Field>
-            );
-          })}
-          {b.stopList.length < 5 && <button type="button" onClick={() => b.set({ stopList: [...b.stopList, { text: "", point: null }] })} className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-white hover:text-gold"><Plus size={15} className="text-gold" /> Add a stop</button>}
-          {hourly && <div><span className="field-label block mb-2">Hours required</span><Counter label="Hours required" value={b.duration} min={minHours} max={24} onChange={(n) => b.set({ duration: n })} /></div>}
-          {airport && <div className="grid sm:grid-cols-2 gap-3"><Field label="Flight number"><input className={input} placeholder="e.g. BA117" value={b.flight} onChange={(x) => b.set({ flight: x.target.value })} /></Field><Field label="Terminal"><input className={input} placeholder="e.g. Terminal 5" value={b.terminal} onChange={(x) => b.set({ terminal: x.target.value })} /></Field></div>}
-        </div>
-      </Section>
+            {b.stopList.map((s, i) => {
+              const put = (patch: Partial<typeof s> | null) => b.set({ stopList: patch ? b.stopList.map((x, j) => (j === i ? { ...x, ...patch } : x)) : b.stopList.filter((_, j) => j !== i) });
+              return (
+                <Field key={i} label={`Stop ${i + 1} (added to your route and mileage)`} error={i === 0 ? e.stops : undefined}>
+                  <div className="flex items-start gap-2">
+                    <div className="flex-1 min-w-0"><AddressField className={input} airports={airports} placeholder="Start typing the address of the stop" value={s.text} point={s.point} invalid={!!e.stops && !!s.text.trim() && !s.point}
+                      onChange={(text, point) => put({ text, point })} onSearchDown={(d) => b.set({ addressSearchDown: d })} /></div>
+                    <button type="button" aria-label={`Remove stop ${i + 1}`} onClick={() => put(null)} className="h-12 w-12 shrink-0 flex items-center justify-center rounded-lg border border-white/15 text-white hover:text-gold hover:border-gold"><X size={16} /></button>
+                  </div>
+                </Field>
+              );
+            })}
+            {b.stopList.length < 5 && <button type="button" onClick={() => b.set({ stopList: [...b.stopList, { text: "", point: null }] })} className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-white hover:text-gold"><Plus size={15} className="text-gold" /> Add a stop</button>}
+          </>
+        )}
+        {airport && <div className="grid sm:grid-cols-2 gap-3"><Field label="Flight number"><input className={input} placeholder="e.g. BA117" value={b.flight} onChange={(x) => b.set({ flight: x.target.value })} /></Field><Field label="Terminal"><input className={input} placeholder="e.g. Terminal 5" value={b.terminal} onChange={(x) => b.set({ terminal: x.target.value })} /></Field></div>}
 
-      <Section title="Pick-up date and time">
-        <BookingCalendar />
-        <div className="mt-2"><Err text={e.when} /></div>
-      </Section>
+        <div>
+          <BookingCalendar />
+          <div className="mt-2"><Err text={e.when} /></div>
+        </div>
+
+        {hourly && (
+          <div>
+            <span className="field-label block mb-2">Number of hours</span>
+            <div className="flex items-center gap-4 flex-wrap">
+              <Counter label="Number of hours" value={b.duration} min={minHours} max={24} onChange={(n) => b.set({ duration: n })} />
+              {perHour != null && <span className="text-white text-[14.5px]" aria-live="polite">Includes up to <b className="text-gold">{perHour * b.duration} miles</b> ({perHour} per hour)</span>}
+            </div>
+          </div>
+        )}
+      </div>
 
       {isReturn(b) && returnable && (
         <Section title="Your return journey">
@@ -410,15 +413,18 @@ function StepVehicle({ b, e }: { b: BookingState; e: Errors }) {
   const tab = (on: boolean) => `inline-flex items-center h-10 px-4 rounded-full border text-[13.5px] font-semibold whitespace-nowrap transition-colors ${on ? "bg-gold text-black border-gold" : "border-white/20 text-white hover:border-gold hover:text-gold"}`;
   return (
     <>
-      <Head title="Choose your vehicle" sub="Tell us who's travelling, then pick your car. Pick-up times are shown for the car you choose." />
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-lg border border-line bg-bg-3 p-4 mb-6">
-        {([["pax", "Passengers", 1, Users], ["lgBags", "Large bags", 0, Luggage], ["smBags", "Small bags", 0, Briefcase]] as const).map(([k, name, min, Icon]) => (
-          <div key={k} className="flex sm:flex-col items-center sm:items-start justify-between gap-2">
-            <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-white"><Icon size={16} className="text-gold" />{name}</span>
-            <Counter label={name} value={b[k]} min={min} max={16} onChange={(n) => b.set({ [k]: n } as Partial<BookingState>)} />
-          </div>
-        ))}
-      </div>
+      <Head title="Choose your vehicle" sub="Tap a car to continue." />
+      <details className="group rounded-lg border border-line bg-bg-3 mb-5">
+        <summary className="flex items-center justify-between gap-3 p-4 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-[14px] font-semibold text-white"><span className="inline-flex items-center gap-2"><Users size={16} className="text-gold" />Passengers and luggage (optional)</span><ChevronDown size={16} className="shrink-0 transition-transform group-open:rotate-180" /></summary>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 px-4 pb-4">
+          {([["pax", "Passengers", 1, Users], ["lgBags", "Large bags", 0, Luggage], ["smBags", "Small bags", 0, Briefcase]] as const).map(([k, name, min, Icon]) => (
+            <div key={k} className="flex sm:flex-col items-center sm:items-start justify-between gap-2">
+              <span className="inline-flex items-center gap-2 text-[14px] font-semibold text-white"><Icon size={16} className="text-gold" />{name}</span>
+              <Counter label={name} value={b[k]} min={min} max={16} onChange={(n) => b.set({ [k]: n } as Partial<BookingState>)} />
+            </div>
+          ))}
+        </div>
+      </details>
       <div className="flex gap-2 overflow-x-auto pb-1 mb-5 -mx-1 px-1" role="group" aria-label="Vehicle type">
         <button type="button" aria-pressed={type === "all"} onClick={() => setType("all")} className={tab(type === "all")}>All vehicles</button>
         {VEHICLE_TYPES.map((t) => <button key={t.id} type="button" aria-pressed={type === t.id} onClick={() => setType(t.id)} className={tab(type === t.id)}>{t.name}</button>)}
@@ -429,7 +435,7 @@ function StepVehicle({ b, e }: { b: BookingState; e: Errors }) {
         {shown.map((v) => {
           const on = b.vehicle === v.id; const am = AVAIL_META[v.avail];
           return (
-            <button key={v.id} type="button" aria-pressed={on} onClick={() => b.set({ vehicle: v.id, slotState: "" })} className={`group relative flex flex-col rounded-lg border overflow-hidden text-left transition-colors ${selected(on)}`}>
+            <button key={v.id} type="button" aria-pressed={on} onClick={() => b.set({ vehicle: v.id, slotState: "", step: 2 })} className={`group relative flex flex-col rounded-lg border overflow-hidden text-left transition-colors ${selected(on)}`}>
               <div className="relative aspect-[16/10] overflow-hidden">
                 <VehicleMedia v={v} className="transition-transform duration-700 group-hover:scale-[1.04]" />
                 <span className={`absolute top-3 right-3 h-8 rounded-full flex items-center gap-1.5 px-3 text-[12px] font-bold uppercase tracking-[0.1em] ${on ? "bg-gold text-black" : "bg-black/60 text-white backdrop-blur-sm"}`}>{on ? <><Check size={14} /> Selected</> : "Select"}</span>
@@ -475,19 +481,20 @@ function PriceRows({ quote }: { quote: Quote }) {
   );
 }
 
-function priceNote(b: BookingState, q: Quote, scope: "booking" | "journey" = "booking", depositOnline = true) {
+function priceNote(b: BookingState, q: Quote, depositOnline = true) {
   const parts: string[] = [];
-  if (isHourly(b)) parts.push(`Based on ${b.duration} hours of hire.`);
+  const allowance = `up to ${q.includedMiles} miles included (${q.includedMilesPerHour} per hour booked)`;
+  if (isHourly(b)) parts.push(`Based on ${b.duration} hours of hire, with ${allowance}.`);
   else {
     const miles = q.legs[0]?.routeMiles;
-    parts.push(miles != null ? `Based on a route of about ${Math.round(miles)} miles${isReturn(b) ? " each way" : ""}, with ${q.includedMiles} miles included ${!isReturn(b) ? "per booking" : scope === "journey" ? "per journey" : "across both journeys"}.` : "We'll confirm the mileage for your route.");
+    parts.push(miles != null ? `Based on a route of about ${Math.round(miles)} miles${isReturn(b) ? " each way" : ""}, with ${allowance}.` : "We'll confirm the mileage for your route.");
   }
   if (depositOnline && q.paymentMode === "deposit" && q.depositDuePence < q.totalPence) parts.push(`A deposit of ${pence(q.depositDuePence)} secures the booking once confirmed.`);
   parts.push("Your final price is confirmed by our team.");
   return parts.join(" ");
 }
 
-function StepExtras({ b }: { b: BookingState }) {
+function Extras({ b }: { b: BookingState }) {
   const { getVehicle, extras, config } = useCatalogue();
   const q = useQuote();
   const v = getVehicle(b.vehicle);
@@ -495,23 +502,26 @@ function StepExtras({ b }: { b: BookingState }) {
   if (!v) return null;
   return (
     <>
-      <Head title="Personalise your journey" sub="Add any extras, and check your estimated price." />
-      {extras.length > 0 && (
-        <Section title="Optional extras">
-          <div className="grid sm:grid-cols-2 gap-2.5">
-            {extras.map((x) => { const on = b.extras.includes(x.id);
-              return <button key={x.id} type="button" aria-pressed={on} onClick={() => b.set({ extras: on ? b.extras.filter((y) => y !== x.id) : [...b.extras, x.id] })} className={`flex items-center gap-3 rounded-lg border p-4 text-left transition-colors ${selected(on)}`}>
-                <span className={`w-5 h-5 rounded flex items-center justify-center border shrink-0 ${on ? "bg-gold border-gold text-black" : "border-white/40"}`}>{on && <Check size={13} />}</span>
-                <span className="flex-1 text-[14.5px] font-semibold text-white">{x.name}</span>
-                <span className="text-gold text-[14px] font-semibold">+{pence(x.pricePence)}</span>
-              </button>; })}
-          </div>
-        </Section>
-      )}
-      <Section title="Special requests">
-        <textarea rows={3} className={textarea} placeholder="Anything else we should know, such as a female chauffeur or accessibility needs" value={b.special} onChange={(x) => b.set({ special: x.target.value })} />
-      </Section>
-      <Section title="Your price">
+      <details className="group rounded-lg border border-line bg-bg-3 mt-5">
+        <summary className="flex items-center justify-between gap-3 p-4 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-[14px] font-semibold text-white"><span className="inline-flex items-center gap-2"><Plus size={16} className="text-gold" />Extras and notes (optional)</span><ChevronDown size={16} className="shrink-0 transition-transform group-open:rotate-180" /></summary>
+        <div className="px-4 pb-4 space-y-4">
+          {extras.length > 0 && (
+            <div className="grid sm:grid-cols-2 gap-2.5">
+              {extras.map((x) => { const on = b.extras.includes(x.id);
+                return <button key={x.id} type="button" aria-pressed={on} onClick={() => b.set({ extras: on ? b.extras.filter((y) => y !== x.id) : [...b.extras, x.id] })} className={`flex items-center gap-3 rounded-lg border p-4 text-left transition-colors ${selected(on)}`}>
+                  <span className={`w-5 h-5 rounded flex items-center justify-center border shrink-0 ${on ? "bg-gold border-gold text-black" : "border-white/40"}`}>{on && <Check size={13} />}</span>
+                  <span className="flex-1 text-[14.5px] font-semibold text-white">{x.name}</span>
+                  <span className="text-gold text-[14px] font-semibold">+{pence(x.pricePence)}</span>
+                </button>; })}
+            </div>
+          )}
+          <Field label="Special requests"><textarea rows={2} className={textarea} placeholder="For example a female chauffeur or accessibility needs" value={b.special} onChange={(x) => b.set({ special: x.target.value })} /></Field>
+          <Field label="Notes for your chauffeur"><textarea rows={2} className={textarea} value={b.notes} onChange={(x) => b.set({ notes: x.target.value })} /></Field>
+          <Field label="Company"><input className={input} autoComplete="organization" value={b.company} onChange={(x) => b.set({ company: x.target.value })} /></Field>
+          <label className="flex items-center gap-2.5"><input type="checkbox" checked={b.onBehalf} onChange={(x) => b.set({ onBehalf: x.target.checked })} /><span className="text-white/90 text-[14.5px]">I&apos;m booking on behalf of another passenger</span></label>
+        </div>
+      </details>
+      <div className="mt-5 mb-7">
         {v.poa
           ? <p className="flex items-start gap-2.5 rounded-lg border border-gold/40 p-4 text-[14.5px] text-white"><Info size={18} className="text-gold shrink-0 mt-0.5" /><span>This vehicle is priced on application. We&apos;ll send you a tailored quotation, and no payment is needed yet.</span></p>
           : q.quote
@@ -519,17 +529,17 @@ function StepExtras({ b }: { b: BookingState }) {
                 {!q.quote.available && <p className="flex items-start gap-2.5 rounded-lg border border-[#e0a53a]/40 p-4 text-[14.5px] text-[#ecd9b4] mb-3"><Info size={18} className="shrink-0 mt-0.5" /><span>{q.quote.legs.find((l) => !l.available)?.unavailableReason ?? "This vehicle is no longer free at that time."} Please choose another time, or send your request and our team will look for an alternative.</span></p>}
                 {quote && <p className="flex items-start gap-2.5 rounded-lg border border-gold/40 p-4 text-[14.5px] text-white mb-3"><Info size={18} className="text-gold shrink-0 mt-0.5" /><span>Our team needs to confirm availability for this booking. We&apos;ll confirm your price, and no payment is needed yet.</span></p>}
                 <PriceRows quote={q.quote} />
-                <p className="text-muted text-[13px] mt-3">{priceNote(b, q.quote, config?.pricing.mileageAllowanceScope, !!config?.payment.options?.deposit)}</p>
+                <p className="text-muted text-[13px] mt-3">{priceNote(b, q.quote, !!config?.payment.options?.deposit)}</p>
               </>
             : q.error
               ? <p role="alert" className="flex items-start gap-2.5 rounded-lg border border-[#ff8a85]/40 p-4 text-[14.5px] text-[#ffb3ae]"><AlertCircle size={18} className="shrink-0 mt-0.5" /><span>{q.error}</span></p>
               : <p className="text-muted text-[14.5px]">{q.loading ? "Working out your price…" : "Complete your journey details to see your price."}</p>}
-      </Section>
+      </div>
     </>
   );
 }
 
-function StepDetails({ b, e }: { b: BookingState; e: Errors }) {
+function StepConfirm({ b, e }: { b: BookingState; e: Errors }) {
   // Signed in: start from the account's details (the customer can still change them for another passenger).
   const session = useSession();
   useEffect(() => {
@@ -541,73 +551,27 @@ function StepDetails({ b, e }: { b: BookingState; e: Errors }) {
     if (!b.phone.trim() && c.phone) fill.phone = c.phone;
     if (Object.keys(fill).length) b.set(fill);
   }, [session?.customer.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <>
-      <Head title="Who's travelling?" sub={session ? `Booking as ${session.customer.email}. This booking will appear in My Account.` : "We'll use these details to confirm your booking."} />
-      <div className="grid sm:grid-cols-2 gap-4">
-        <Field label="Lead passenger name" req error={e.name}><input className={input} autoComplete="name" value={b.name} onChange={(x) => b.set({ name: x.target.value })} /></Field>
-        <Field label={`Email${EMAIL_REQUIRED ? "" : " (optional)"}`} req={EMAIL_REQUIRED} error={e.email}><input type="email" autoComplete="email" className={input} value={b.email} onChange={(x) => b.set({ email: x.target.value })} /></Field>
-        <Field label="Mobile number" req error={e.phone}><input type="tel" autoComplete="tel" className={input} placeholder="+44" value={b.phone} onChange={(x) => b.set({ phone: x.target.value })} /></Field>
-        <Field label="Company (optional)"><input className={input} autoComplete="organization" value={b.company} onChange={(x) => b.set({ company: x.target.value })} /></Field>
-      </div>
-      <div className="mt-4"><Field label="Notes for your chauffeur"><textarea rows={3} className={textarea} value={b.notes} onChange={(x) => b.set({ notes: x.target.value })} /></Field></div>
-      <label className="flex items-center gap-2.5 mt-4"><input type="checkbox" checked={b.onBehalf} onChange={(x) => b.set({ onBehalf: x.target.checked })} /><span className="text-white/90 text-[14.5px]">I&apos;m booking on behalf of another passenger</span></label>
-    </>
-  );
-}
-
-function ReviewBlock({ title, step, b, children }: { title: string; step: number; b: BookingState; children: ReactNode }) {
-  return (
-    <div className="rounded-lg border border-line bg-bg-3 p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-3 mb-2"><h3 className="field-label">{title}</h3><button type="button" onClick={() => b.set({ step })} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-gold hover:underline"><Pencil size={13} /> Edit</button></div>
-      <div className="text-[14.5px] text-white/95 space-y-1 break-words">{children}</div>
-    </div>
-  );
-}
-
-/** The waiting time and mileage policies, with the figures from the booking system, shown before the customer confirms. */
-function Policies() {
-  const { config } = useCatalogue();
-  const w = config?.waiting; const p = config?.pricing;
-  if (!w || !p) return null;
-  const pct = `${w.blockRateBp / 100}%`;
-  return (
-    <div className="rounded-lg border border-line bg-bg-3 p-4 sm:p-5 mb-6 text-[14px] text-white/90 space-y-2">
-      <h3 className="field-label mb-1">Good to know before you book</h3>
-      <p className="flex items-start gap-2"><Clock size={15} className="text-gold shrink-0 mt-0.5" /><span><b className="text-white">Waiting time:</b> {w.graceMinutes} minutes of complimentary waiting from your pick-up time. After that, {pct} of the vehicle&apos;s hourly rate for every {w.blockMinutes} minutes or part of {w.blockMinutes} minutes, which may be added after your journey.</span></p>
-      <p className="flex items-start gap-2"><Route size={15} className="text-gold shrink-0 mt-0.5" /><span><b className="text-white">Mileage:</b> up to {p.includedMiles} miles {p.mileageAllowanceScope === "journey" ? "per journey" : "per booking"} included, then {gbp(p.excessMilePence / 100)} per mile. Extra stops or route changes on the day may add mileage.</span></p>
-    </div>
-  );
-}
-
-function StepReview({ b, e }: { b: BookingState; e: Errors }) {
-  const { getVehicle, extras: allExtras, terms } = useCatalogue();
+  const { getVehicle, terms } = useCatalogue();
   const v = getVehicle(b.vehicle);
   const quote = needsQuote(b, v);
   const service = useServiceList().find((s) => s.id === b.service)?.name;
-  const extras = b.extras.map((id) => allExtras.find((x) => x.id === id)?.name).filter(Boolean).join(", ");
   return (
     <>
-      <Head title="Review your booking" sub="Check everything looks right, then send us your request." />
-      <div className="space-y-3 mb-7">
-        <ReviewBlock title="Vehicle and passengers" step={1} b={b}>
-          <p className="font-semibold">{v?.name}</p>
-          <p>{b.pax} {b.pax === 1 ? "passenger" : "passengers"} · {b.lgBags} large · {b.smBags} small bags</p>
-        </ReviewBlock>
-        <ReviewBlock title="Journey" step={2} b={b}>
-          <p className="font-semibold">{service}</p>
-          <p>{b.pickup}{b.pickupDetails && <span className="text-muted"> ({b.pickupDetails})</span>}{!isHourly(b) && <> → {b.dest}{b.destDetails && <span className="text-muted"> ({b.destDetails})</span>}</>}</p>
-          {stopsText(b) && <p className="text-muted">Stops: {stopsText(b)}</p>}
-          <p>{niceDate(b.date)} at {b.time}{isHourly(b) && ` · ${b.duration} hours`}</p>
-          {isReturn(b) && <p>Return: {niceDate(b.returnDate)} at {b.returnTime}</p>}
-          {b.flight && <p className="text-muted">Flight {b.flight}{b.terminal && ` · ${b.terminal}`}</p>}
-        </ReviewBlock>
-        {(extras || b.special) && <ReviewBlock title="Extras and requests" step={3} b={b}>{extras && <p>{extras}</p>}{b.special && <p className="text-muted">{b.special}</p>}</ReviewBlock>}
-        <ReviewBlock title="Your details" step={4} b={b}>
-          <p className="font-semibold">{b.name}</p><p>{b.email} · {b.phone}</p>{b.company && <p>{b.company}</p>}
-          {b.onBehalf && <p className="text-muted">Booking on behalf of another passenger</p>}
-        </ReviewBlock>
+      <Head title="Your details" sub={session ? `Booking as ${session.customer.email}. This booking will appear in My Account.` : "We'll send your confirmation to this email address."} />
+      <div className="flex items-start justify-between gap-3 rounded-lg border border-line bg-bg-3 p-4 mb-5">
+        <div className="text-[14.5px] text-white/95 min-w-0 break-words">
+          <p className="font-semibold">{v?.name} · {service}</p>
+          <p>{b.pickup}{!isHourly(b) && <> → {b.dest}</>}</p>
+          <p>{niceDate(b.date)} at {b.time}{isHourly(b) && ` · ${b.duration} hours`}{isReturn(b) && ` · return ${niceDate(b.returnDate)} at ${b.returnTime}`}</p>
+        </div>
+        <button type="button" onClick={() => b.set({ step: 2 })} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-gold hover:underline shrink-0"><Pencil size={13} /> Edit</button>
       </div>
+      <div className="grid sm:grid-cols-2 gap-4">
+        <Field label="Lead passenger name" req error={e.name}><input className={input} autoComplete="name" value={b.name} onChange={(x) => b.set({ name: x.target.value })} /></Field>
+        <Field label="Mobile number" req error={e.phone}><input type="tel" autoComplete="tel" className={input} placeholder="+44" value={b.phone} onChange={(x) => b.set({ phone: x.target.value })} /></Field>
+        <div className="sm:col-span-2"><Field label={`Email${EMAIL_REQUIRED ? "" : " (optional)"}`} req={EMAIL_REQUIRED} error={e.email}><input type="email" autoComplete="email" className={input} value={b.email} onChange={(x) => b.set({ email: x.target.value })} /></Field></div>
+      </div>
+      <Extras b={b} />
       {!quote && <StepPayment b={b} e={e} />}
       {quote && <p className="flex items-start gap-2.5 rounded-lg border border-gold/40 p-4 text-[14.5px] text-white mb-7"><Info size={18} className="text-gold shrink-0 mt-0.5" /> We&apos;ll send this as a quote request, and no payment is needed yet.</p>}
       {!quote && <Policies />}
@@ -621,6 +585,21 @@ function StepReview({ b, e }: { b: BookingState; e: Errors }) {
         </>
       )}
     </>
+  );
+}
+
+/** The waiting time and mileage policies, with the figures from the booking system, shown before the customer confirms. */
+function Policies() {
+  const { config } = useCatalogue();
+  const w = config?.waiting; const p = config?.pricing;
+  if (!w || !p) return null;
+  const pct = `${w.blockRateBp / 100}%`;
+  return (
+    <div className="rounded-lg border border-line bg-bg-3 p-4 sm:p-5 mb-6 text-[14px] text-white/90 space-y-2">
+      <h3 className="field-label mb-1">Good to know before you book</h3>
+      <p className="flex items-start gap-2"><Clock size={15} className="text-gold shrink-0 mt-0.5" /><span><b className="text-white">Waiting time:</b> {w.graceMinutes} minutes of complimentary waiting from your pick-up time. After that, {pct} of the vehicle&apos;s hourly rate for every {w.blockMinutes} minutes or part of {w.blockMinutes} minutes, which may be added after your journey.</span></p>
+      <p className="flex items-start gap-2"><Route size={15} className="text-gold shrink-0 mt-0.5" /><span><b className="text-white">Mileage:</b> up to {p.includedMilesPerHour} miles for each hour booked are included, then {gbp(p.excessMilePence / 100)} per mile.</span></p>
+    </div>
   );
 }
 
@@ -669,7 +648,7 @@ function SummaryPrice({ b }: { b: BookingState }) {
 }
 
 function SummaryBody({ b }: { b: BookingState }) {
-  const { getVehicle } = useCatalogue();
+  const { getVehicle, config } = useCatalogue();
   const q = useQuote();
   const v = getVehicle(b.vehicle);
   const service = useServiceList().find((s) => s.id === b.service)?.name;
@@ -687,7 +666,7 @@ function SummaryBody({ b }: { b: BookingState }) {
       )}
       {b.date && <p className="text-[14px] text-white/95 mb-1">{niceDate(b.date)}{b.time && ` at ${b.time}`}</p>}
       {isReturn(b) && b.returnDate && <p className="text-[14px] text-white/95 mb-1">Return: {niceDate(b.returnDate)}{b.returnTime && ` at ${b.returnTime}`}</p>}
-      {isHourly(b) && <p className="text-[14px] text-white/95 mb-1">{b.duration} hours</p>}
+      {isHourly(b) && <p className="text-[14px] text-white/95 mb-1">{b.duration} hours{config?.pricing.includedMilesPerHour != null && ` · up to ${config.pricing.includedMilesPerHour * b.duration} miles`}</p>}
       {v && <p className="text-muted text-[14px]">{b.pax} {b.pax === 1 ? "passenger" : "passengers"}</p>}
       {!v && !b.pickup && !service && <p className="text-muted text-[14px]">Your journey details will appear here as you go.</p>}
       <div className="flex justify-between items-baseline mt-4 pt-4 border-t border-gold/30">
@@ -722,6 +701,7 @@ function Confirmation({ b }: { b: BookingState }) {
       ? legs.flatMap((l): [string, string][] => [[legs.length > 1 ? (l.leg === "return" ? "Return pick-up" : "Outbound pick-up") : "Date and time", at(l.startAt)], ...(legs.length > 1 ? [] : [["Pick-up", l.pickup ?? ""] as [string, string], ...(l.dropoff ? [["Drop-off", l.dropoff] as [string, string]] : [])])])
       : [["Date and time", `${niceDate(b.date)} at ${b.time}`] as [string, string], ["Pick-up", b.pickup] as [string, string], ...(!isHourly(b) ? [["Drop-off", b.dest] as [string, string]] : [])]),
     ...(legs.length > 1 ? [["Route", `${legs[0].pickup} ⇄ ${legs[0].dropoff}`] as [string, string]] : []),
+    ...(legs.some((l) => l.includedMiles != null) ? [["Mileage allowance", `Up to ${legs.reduce((n, l) => n + (l.includedMiles ?? 0), 0)} miles`] as [string, string]] : []),
     ["Lead passenger", b.name],
     ...(r && terms?.version ? [["Terms accepted", `Version ${terms.version}`] as [string, string]] : []),
     ...(r ? [["Estimated total", pence(r.money.totalPence)] as [string, string]] : []),
@@ -743,7 +723,8 @@ function Confirmation({ b }: { b: BookingState }) {
       <dl className="text-left rounded-lg border border-line bg-bg-3 mt-7 px-5">
         {rows.map(([k, val]) => <div key={k} className="flex justify-between gap-4 py-3 border-b border-line last:border-b-0 text-[14px]"><dt className="text-muted shrink-0">{k}</dt><dd className="text-white text-right break-words min-w-0">{val}</dd></div>)}
       </dl>
-      {!enquiry && <p className="text-muted text-[13.5px] mt-4">You can check this booking at any time under <Link href={`/lookup?ref=${encodeURIComponent(b.reference)}`} className="text-gold">Manage Booking</Link>, with your reference and email address.</p>}
+      {!enquiry && <p className="text-muted text-[13.5px] mt-4">We are emailing your confirmation to {b.email}. If it hasn&apos;t arrived in a few minutes, check your spam folder or call us.</p>}
+      {!enquiry && <p className="text-muted text-[13.5px] mt-2">You can check this booking at any time under <Link href={`/lookup?ref=${encodeURIComponent(b.reference)}`} className="text-gold">Manage Booking</Link>, with your reference and email address.</p>}
       <div className="mt-7 flex gap-3 justify-center flex-wrap">
         <Link href="/" className="btn btn-gold">Return Home</Link>
         <button type="button" className="btn btn-outline" onClick={() => b.reset()}>Start a New Booking</button>

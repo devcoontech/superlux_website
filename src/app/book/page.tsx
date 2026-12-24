@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import { pageMeta } from "@/lib/seo";
 import { Suspense } from "react";
 import { BookingWizard } from "@/components/BookingWizard";
+import { SameDayCall } from "@/components/SameDayCall";
+import { getConfig } from "@/lib/catalogue";
 
-export const metadata: Metadata = pageMeta({ title: "Book Your Chauffeur", path: "/book", image: "/assets/images/sections/cta-bg.webp", description: "Book your chauffeur online in five simple steps." });
+export const metadata: Metadata = pageMeta({ title: "Book Your Chauffeur", path: "/book", image: "/assets/images/sections/cta-bg.webp", description: "Book your chauffeur online in three quick steps." });
 
-export default function BookPage() {
+export default async function BookPage() {
+  const config = await getConfig();
   return (
     <>
       <section className="relative pt-[120px] pb-10 lg:pb-12 border-b border-line overflow-hidden">
@@ -14,10 +17,11 @@ export default function BookPage() {
         <div className="container-x relative">
           <span className="eyebrow">Reservations</span>
           <h1 className="h-serif font-black text-4xl md:text-6xl mt-3 leading-[1.08]">Book Your Chauffeur</h1>
-          <p className="lead max-w-[560px] mt-3">Five simple steps. Your details are saved as you go.</p>
+          <p className="lead max-w-[560px] mt-3">Three quick steps: vehicle, journey, confirm.</p>
         </div>
       </section>
-      <section className="py-10 lg:py-14"><div className="container-x">
+      <section className="py-8 lg:py-12"><div className="container-x">
+        <div className="mb-8"><SameDayCall config={config} /></div>
         <Suspense fallback={<p className="text-muted">Loading booking…</p>}><BookingWizard /></Suspense>
       </div></section>
     </>

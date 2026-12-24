@@ -69,7 +69,7 @@ export function BookingCard({ booking, email, className = "" }: { booking: Booki
             {booking.legs.map((l) => (
               <div key={l.ref} className="rounded-lg border border-line bg-bg-3 p-4 text-[14px] text-white/95 space-y-1.5">
                 {booking.legs.length > 1 && <p className="field-label">{l.leg === "return" ? "Return journey" : "Outbound journey"} · {l.ref}</p>}
-                <p className="flex items-start gap-2"><Calendar size={15} className="text-gold shrink-0 mt-0.5" />Pick-up {at(l.startAt)}{!l.dropoff && ` · ${l.hours} hours`}</p>
+                <p className="flex items-start gap-2"><Calendar size={15} className="text-gold shrink-0 mt-0.5" />Pick-up {at(l.startAt)}{!l.dropoff && ` · ${l.hours} hours`}{l.includedMiles != null && ` · up to ${l.includedMiles} miles`}</p>
                 <p className="flex items-start gap-2"><MapPin size={15} className="text-gold shrink-0 mt-0.5" /><span className="break-words min-w-0">{l.pickup}{l.pickupDetails && <span className="text-muted"> ({l.pickupDetails})</span>}{l.dropoff && <> → {l.dropoff}{l.dropoffDetails && <span className="text-muted"> ({l.dropoffDetails})</span>}</>}</span></p>
                 {l.passengers != null && <p className="flex items-start gap-2"><Users size={15} className="text-gold shrink-0 mt-0.5" />{l.passengers} {l.passengers === 1 ? "passenger" : "passengers"}{l.flightNumber && ` · Flight ${l.flightNumber}`}</p>}
                 {l.chauffeur && <p className="text-muted">Your chauffeur: {l.chauffeur}</p>}

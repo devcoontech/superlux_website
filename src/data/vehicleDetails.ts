@@ -41,9 +41,8 @@ export const STANDARDS = [
 
 export const BOOKING_STEPS = [
   { title: "Choose your vehicle", text: "Tell us who's travelling and pick the car that suits your party and luggage." },
-  { title: "Plan your journey", text: "Add your pick-up and destination, then choose a time your car is available." },
-  { title: "Add your details", text: "Add any extras, and share your contact details and instructions for your chauffeur." },
-  { title: "Travel in comfort", text: "We confirm your booking and your chauffeur takes care of the rest." },
+  { title: "Set your journey", text: "Add your pick-up, date, time and number of hours. No destination is needed for As Directed hire." },
+  { title: "Confirm", text: "Share your contact details and book. Your confirmation arrives by email." },
 ];
 
 export function vehicleDetails(v: Vehicle) {
